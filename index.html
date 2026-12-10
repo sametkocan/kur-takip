@@ -203,7 +203,7 @@
 
   <footer>
     <p>Veriler bilgilendirme amaçlıdır, yatırım tavsiyesi değildir. Fiyatlar 15 dakikada bir güncellenir, anlık piyasa fiyatlarından farklı olabilir.</p>
-    <p>Kaynak: <a href="https://finans.truncgil.com" rel="noopener">Trunçgil Finans</a> ve <a href="https://www.tcmb.gov.tr" rel="noopener">T.C. Merkez Bankası</a> (döviz için yedek kaynak ve geçmiş günlerin gösterge kurları). Kâr amacı gütmeyen kişisel bir projedir.</p>
+    <p>Kaynak: <a href="https://finans.truncgil.com" rel="noopener">Trunçgil Finans</a> ve <a href="https://www.tcmb.gov.tr" rel="noopener">T.C. Merkez Bankası</a> (döviz için yedek kaynak ve geçmiş günlerin gösterge kurları), <a href="https://evds3.tcmb.gov.tr" rel="noopener">TCMB EVDS</a> (geçmiş gram altın fiyatları). Kâr amacı gütmeyen kişisel bir projedir.</p>
   </footer>
 </div>
 
@@ -217,7 +217,7 @@ const VARLIKLAR = [
   { kod: "EUR",          ad: "Euro",         alt: "EUR",     ikon: "€",  tur: "doviz" },
   { kod: "GBP",          ad: "Sterlin",      alt: "GBP",     ikon: "£",  tur: "doviz" }
 ];
-const KAYNAKLAR = { truncgil: "Trunçgil Finans", tcmb: "TCMB" };
+const KAYNAKLAR = { truncgil: "Trunçgil Finans", tcmb: "TCMB", evds: "TCMB EVDS" };
 
 let kayitlar = [];
 let gunluk = [];  // gecmis.json: TCMB günlük kapanışları (sadece döviz)
@@ -241,10 +241,25 @@ function seri(kod) {
     .map(k => ({ zaman: new Date(k.zaman), kaynak: k.kaynak, ...k.fiyatlar[kod] }));
   // Saatlik kayıtlardan önceki dönem için günlük TCMB geçmişini başa ekle
   const ilk = saatlik.length ? saatlik[0].zaman.getTime() : Infinity;
-  const eski = gunluk
-    .filter(k => k.fiyatlar && k.fiyatlar[kod] && k.fiyatlar[kod].satis != null)
-    .map(k => ({ zaman: new Date(k.tarih + "T15:30:00+03:00"), kaynak: "tcmb", ...k.fiyatlar[kod] }))
+  const gunlukSeri = (alan, carpan = 1, ek = {}) => gunluk
+    .filter(k => k.fiyatlar && k.fiyatlar[alan] && k.fiyatlar[alan].satis != null)
+    .map(k => ({
+      zaman: new Date(k.tarih + "T15:30:00+03:00"),
+      kaynak: alan === "gram_altin" ? "evds" : "tcmb",
+      alis: k.fiyatlar[alan].alis != null ? k.fiyatlar[alan].alis * carpan : null,
+      satis: k.fiyatlar[alan].satis * carpan,
+      ...ek
+    }))
     .filter(n => n.zaman.getTime() < ilk);
+  let eski = gunlukSeri(kod);
+  if (kod === "ceyrek_altin" && !eski.length && saatlik.length) {
+    // Çeyreğin geçmişi yok: gram altın geçmişinden bugünkü çeyrek/gram oranıyla hesaplanır
+    const son = kayitlar.slice().reverse().find(k => k.fiyatlar && k.fiyatlar.ceyrek_altin && k.fiyatlar.gram_altin);
+    if (son) {
+      const oran = son.fiyatlar.ceyrek_altin.satis / son.fiyatlar.gram_altin.satis;
+      eski = gunlukSeri("gram_altin", oran, { hesaplanan: true });
+    }
+  }
   return eski.concat(saatlik);
 }
 
@@ -321,8 +336,10 @@ function grafigiCiz() {
   $("sOrtalama").textContent = tl(ort, b);
 
   const notlar = [`Son güncelleme: ${tarihYaz(o.son.zaman)} (${KAYNAKLAR[o.son.kaynak] || o.son.kaynak})`];
-  if (veri.some(n => n.kaynak === "tcmb")) notlar.push("Geçmiş günler TCMB gösterge kurlarıdır, piyasa fiyatından biraz farklı olabilir.");
-  if (v.tur !== "doviz" && seciliDonem !== 24 && veri[0].zaman.getTime() > sinir + 36e5 * 12) notlar.push("Altın ve gümüş için geçmiş veri yok, grafik her 15 dakikada gelen gerçek veriyle doluyor.");
+  if (veri.some(n => n.hesaplanan)) notlar.push("Çeyreğin geçmiş günleri gram altından, bugünkü çeyrek/gram oranıyla hesaplanmıştır (yaklaşık değer).");
+  else if (veri.some(n => n.kaynak === "evds")) notlar.push("Geçmiş günler TCMB EVDS külçe altın fiyatıdır, piyasa fiyatından biraz farklı olabilir.");
+  else if (veri.some(n => n.kaynak === "tcmb")) notlar.push("Geçmiş günler TCMB gösterge kurlarıdır, piyasa fiyatından biraz farklı olabilir.");
+  if (v.tur !== "doviz" && seciliDonem !== 24 && !veri.some(n => n.kaynak === "evds" || n.hesaplanan) && veri[0].zaman.getTime() > sinir + 36e5 * 12) notlar.push("Bu varlık için geçmiş veri yok, grafik her 15 dakikada gelen gerçek veriyle doluyor.");
   $("gNot").textContent = notlar.join(" · ");
 
   if (typeof Chart === "undefined") { $("gNot").textContent += " · Grafik yüklenemedi."; return; }
@@ -362,7 +379,7 @@ function grafigiCiz() {
         legend: { display: false },
         tooltip: { displayColors: false, callbacks: {
           title: c => c.length ? zamanYaz(c[0].parsed.x) : "",
-          label: c => tl(c.parsed.y, b) + " TL"
+          label: c => tl(c.parsed.y, b) + " TL" + (veri[c.dataIndex] && veri[c.dataIndex].hesaplanan ? " (hesaplanmış)" : "")
         } }
       },
       scales: {

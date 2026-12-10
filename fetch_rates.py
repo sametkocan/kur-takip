@@ -4,6 +4,7 @@ Birincil kaynak: Trunçgil Finans (https://finans.truncgil.com)
 Yedek kaynak:    TCMB gösterge kurları (https://www.tcmb.gov.tr) - sadece döviz
 """
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -29,6 +30,10 @@ TCMB_ARSIV_URL = "https://www.tcmb.gov.tr/kurlar/{yil}{ay:02d}/{gun:02d}{ay:02d}
 GECMIS_DOSYA = Path(__file__).with_name("gecmis.json")
 GECMIS_GUN = 365          # tek seferlik doldurulacak gün sayısı
 GECMIS_MAKS = 800         # gecmis.json en fazla bu kadar iş günü tutar (~3 yıl)
+# TCMB EVDS: gram altın (külçe, TL/gr) günlük geçmişi. Anahtar GitHub Secret'tan
+# EVDS_API_KEY ortam değişkeni olarak gelir; koda, dosyaya ya da loga yazılmaz.
+EVDS_URL = "https://evds3.tcmb.gov.tr/igmevdsms-dis/series={seri}&startDate={bas}&endDate={bit}&type=json"
+EVDS_ALTIN_SERI = "TP.MK.KUL.YTL"
 GECMIS_ISCI = 4           # aynı anda en fazla bu kadar istek (TCMB'yi yormamak için)
 GECMIS_TIMEOUT = 6        # her istek için en fazla bekleme (saniye)
 GECMIS_SURE = 240         # bir çalışmada geçmişe en fazla bu kadar saniye ayrılır
@@ -45,8 +50,8 @@ VARLIKLAR = {
 DOVIZLER = ["USD", "EUR", "GBP"]
 
 
-def indir(url, timeout=20):
-    istek = urllib.request.Request(url, headers={"User-Agent": "kur-takip/1.0"})
+def indir(url, timeout=20, basliklar=None):
+    istek = urllib.request.Request(url, headers={"User-Agent": "kur-takip/1.0", **(basliklar or {})})
     with urllib.request.urlopen(istek, timeout=timeout) as yanit:
         return yanit.read()
 
@@ -132,6 +137,10 @@ def gun_cek(gun, bugun):
     return gun, None, f"hata: {sebep}"
 
 
+def dovizli(kayitlar, tarih):
+    return "USD" in kayitlar.get(tarih, {}).get("fiyatlar", {})
+
+
 def gecmis_guncelle(simdi):
     """gecmis.json: TCMB'nin günlük gösterge kurları (sadece döviz).
 
@@ -150,9 +159,9 @@ def gecmis_guncelle(simdi):
         for once in range(GECMIS_GUN, 0, -1):
             gun = bugun - timedelta(days=once)
             g = gun.isoformat()
-            if gun.weekday() < 5 and g not in kayitlar and g not in tatiller:
+            if gun.weekday() < 5 and not dovizli(kayitlar, g) and g not in tatiller:
                 istenen.append(gun)
-    if (bugun.weekday() < 5 and bugun.isoformat() not in kayitlar
+    if (bugun.weekday() < 5 and not dovizli(kayitlar, bugun.isoformat())
             and (simdi.hour, simdi.minute) >= (15, 45)):
         istenen.append(bugun)
     if not istenen:
@@ -169,7 +178,8 @@ def gecmis_guncelle(simdi):
         for i, is_ in enumerate(as_completed(isler), 1):
             gun, fiyatlar, durum = is_.result()
             if fiyatlar:
-                kayitlar[gun.isoformat()] = {"tarih": gun.isoformat(), "fiyatlar": fiyatlar}
+                kayit = kayitlar.setdefault(gun.isoformat(), {"tarih": gun.isoformat(), "fiyatlar": {}})
+                kayit["fiyatlar"].update(fiyatlar)
                 alinan += 1
             elif durum == "yok":
                 if gun != bugun:
@@ -186,7 +196,7 @@ def gecmis_guncelle(simdi):
                     kalan.cancel()
                 break
 
-    eksik = [g for g in istenen if g != bugun and g.isoformat() not in kayitlar and g.isoformat() not in tatiller]
+    eksik = [g for g in istenen if g != bugun and not dovizli(kayitlar, g.isoformat()) and g.isoformat() not in tatiller]
     gecmis["doldurma_tamam"] = not eksik
     gecmis_yaz(gecmis, kayitlar, tatiller)
     log(f"TCMB geçmişi kaydedildi: toplam {len(kayitlar)} gün" + (f", {len(eksik)} gün sonra denenecek." if eksik else "."))
@@ -199,6 +209,66 @@ def gecmis_yaz(gecmis, kayitlar, tatiller):
         json.dumps(gecmis, ensure_ascii=False, separators=(",", ":")) + "\n",
         encoding="utf-8",
     )
+
+
+def evds_altin_cek(anahtar, bas, bit):
+    """EVDS'den [bas, bit] aralığındaki gram altın fiyatlarını {tarih: fiyat} olarak döner."""
+    url = EVDS_URL.format(seri=EVDS_ALTIN_SERI, bas=bas.strftime("%d-%m-%Y"), bit=bit.strftime("%d-%m-%Y"))
+    try:
+        veri = json.loads(indir(url, timeout=30, basliklar={"key": anahtar}))
+    except urllib.error.HTTPError as hata:
+        raise RuntimeError(f"EVDS HTTP {hata.code}") from None  # URL/anahtar loga düşmesin
+    except urllib.error.URLError as hata:
+        raise RuntimeError(f"EVDS bağlantı hatası ({hata.reason})") from None
+    alan = EVDS_ALTIN_SERI.replace(".", "_")
+    sonuc = {}
+    for satir in veri.get("items", []):
+        tarih, deger = satir.get("Tarih"), sayi(satir.get(alan))
+        if not tarih or deger is None:
+            continue
+        try:
+            gun = datetime.strptime(tarih, "%d-%m-%Y").date()
+        except ValueError:
+            continue
+        sonuc[gun.isoformat()] = deger
+    return sonuc
+
+
+def altin_gecmis_guncelle(simdi):
+    """gecmis.json'a EVDS'den gram altın ekler.
+
+    İlk seferde son GECMIS_GUN günü tek istekle çeker, sonra günde bir kez
+    (17:00'den sonra) son 10 günü tekrar çekip eksikleri tamamlar.
+    """
+    anahtar = os.environ.get("EVDS_API_KEY", "").strip()
+    if not anahtar:
+        return
+    gecmis = gecmis_oku()
+    bugun = simdi.date()
+    if gecmis.get("altin_tamam"):
+        if gecmis.get("altin_son") == bugun.isoformat() or simdi.hour < 17:
+            return
+        bas = bugun - timedelta(days=10)
+    else:
+        bas = bugun - timedelta(days=GECMIS_GUN)
+
+    log("EVDS: gram altın geçmişi çekiliyor...")
+    try:
+        fiyatlar = evds_altin_cek(anahtar, bas, bugun)
+    except Exception as hata:
+        log(f"EVDS'den altın alınamadı: {hata}")
+        return
+
+    kayitlar = {k["tarih"]: k for k in gecmis["kayitlar"] if "tarih" in k}
+    for tarih, fiyat in fiyatlar.items():
+        kayit = kayitlar.setdefault(tarih, {"tarih": tarih, "fiyatlar": {}})
+        kayit["fiyatlar"]["gram_altin"] = {"alis": None, "satis": fiyat}
+    if fiyatlar:
+        gecmis["altin_tamam"] = True
+    gecmis["altin_son"] = bugun.isoformat()
+    gecmis["altin_kaynak"] = "TCMB EVDS " + EVDS_ALTIN_SERI
+    gecmis_yaz(gecmis, kayitlar, set(gecmis.get("tatiller", [])))
+    log(f"EVDS: {len(fiyatlar)} günlük gram altın fiyatı kaydedildi.")
 
 
 def oku():
@@ -233,6 +303,10 @@ def main():
         gecmis_guncelle(simdi)
     except Exception as hata:
         log(f"TCMB geçmişi güncellenemedi ({hata}).")
+    try:
+        altin_gecmis_guncelle(simdi)
+    except Exception as hata:
+        log(f"EVDS altın geçmişi güncellenemedi ({type(hata).__name__}).")
     return 0
 
 
