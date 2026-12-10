@@ -24,7 +24,7 @@ jobs:
           python-version: "3.12"
 
       - name: Fiyatları çek
-        run: python fetch_rates.py
+        run: python -u fetch_rates.py
 
       - name: Değiştiyse kaydet
         run: |

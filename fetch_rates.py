@@ -6,6 +6,8 @@ Yedek kaynak:    TCMB gösterge kurları (https://www.tcmb.gov.tr) - sadece döv
 import json
 import sys
 import time
+import urllib.error
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -22,7 +24,9 @@ TCMB_ARSIV_URL = "https://www.tcmb.gov.tr/kurlar/{yil}{ay:02d}/{gun:02d}{ay:02d}
 GECMIS_DOSYA = Path(__file__).with_name("gecmis.json")
 GECMIS_GUN = 365          # tek seferlik doldurulacak gün sayısı
 GECMIS_MAKS = 800         # gecmis.json en fazla bu kadar iş günü tutar (~3 yıl)
-ISTEK_ARASI = 1.5         # TCMB'yi yormamak için istekler arası bekleme (saniye)
+GECMIS_ISCI = 4           # aynı anda en fazla bu kadar istek (TCMB'yi yormamak için)
+GECMIS_TIMEOUT = 6        # her istek için en fazla bekleme (saniye)
+GECMIS_SURE = 240         # bir çalışmada geçmişe en fazla bu kadar saniye ayrılır
 
 # veriler.json içindeki anahtar -> Trunçgil anahtarı
 VARLIKLAR = {
@@ -36,9 +40,9 @@ VARLIKLAR = {
 DOVIZLER = ["USD", "EUR", "GBP"]
 
 
-def indir(url):
+def indir(url, timeout=20):
     istek = urllib.request.Request(url, headers={"User-Agent": "kur-takip/1.0"})
-    with urllib.request.urlopen(istek, timeout=20) as yanit:
+    with urllib.request.urlopen(istek, timeout=timeout) as yanit:
         return yanit.read()
 
 
@@ -72,8 +76,8 @@ def truncgil_cek():
     return fiyatlar
 
 
-def tcmb_cek(url=TCMB_URL):
-    kok = ET.fromstring(indir(url))
+def tcmb_cek(url=TCMB_URL, timeout=20):
+    kok = ET.fromstring(indir(url, timeout))
     fiyatlar = {}
     for kur in kok.findall("Currency"):
         kod = kur.get("Kod") or kur.get("CurrencyCode")
@@ -99,45 +103,92 @@ def gecmis_oku():
     return {"doldurma_tamam": False, "kayitlar": []}
 
 
+def log(mesaj):
+    print(mesaj, flush=True)
+
+
+def gun_cek(gun, bugun):
+    """Bir günün TCMB kurlarını çeker. Dönüş: (gun, fiyatlar | None, durum)."""
+    if gun == bugun:
+        url = TCMB_URL
+    else:
+        url = TCMB_ARSIV_URL.format(yil=gun.year, ay=gun.month, gun=gun.day)
+    for deneme in range(2):
+        try:
+            return gun, tcmb_cek(url, GECMIS_TIMEOUT), "tamam"
+        except urllib.error.HTTPError as hata:
+            if hata.code == 404:
+                return gun, None, "yok"  # tatil, o gün kur açıklanmamış
+            sebep = hata
+        except Exception as hata:
+            sebep = hata
+        if deneme == 0:
+            time.sleep(2)
+    return gun, None, f"hata: {sebep}"
+
+
 def gecmis_guncelle(simdi):
     """gecmis.json: TCMB'nin günlük gösterge kurları (sadece döviz).
 
-    İlk seferde son GECMIS_GUN günü arşivden yavaşça tek tek çeker. Sonra her
-    iş günü 15:30'dan sonra o günün kurunu bir kez ekler. Böylece TCMB'ye
-    saatte en fazla bir istek gider.
+    İlk seferde son GECMIS_GUN günü arşivden çeker: en fazla GECMIS_ISCI istek
+    aynı anda, her istekte GECMIS_TIMEOUT saniye sınır. Süre (GECMIS_SURE)
+    dolarsa alınanları kaydeder, kalanlara bir sonraki çalışmada devam eder.
+    Sonrasında her iş günü 15:45'ten sonra o günün kurunu bir kez ekler.
     """
     gecmis = gecmis_oku()
     kayitlar = {k["tarih"]: k for k in gecmis["kayitlar"] if "tarih" in k}
+    tatiller = set(gecmis.get("tatiller", []))
     bugun = simdi.date()
     istenen = []
 
     if not gecmis.get("doldurma_tamam"):
         for once in range(GECMIS_GUN, 0, -1):
             gun = bugun - timedelta(days=once)
-            if gun.weekday() < 5 and gun.isoformat() not in kayitlar:
+            g = gun.isoformat()
+            if gun.weekday() < 5 and g not in kayitlar and g not in tatiller:
                 istenen.append(gun)
     if (bugun.weekday() < 5 and bugun.isoformat() not in kayitlar
             and (simdi.hour, simdi.minute) >= (15, 45)):
         istenen.append(bugun)
     if not istenen:
+        if not gecmis.get("doldurma_tamam"):
+            gecmis["doldurma_tamam"] = True
+            gecmis_yaz(gecmis, kayitlar, tatiller)
         return
 
-    basarili = 0
-    for i, gun in enumerate(istenen):
-        if i:
-            time.sleep(ISTEK_ARASI)
-        url = TCMB_URL if gun == bugun else TCMB_ARSIV_URL.format(yil=gun.year, ay=gun.month, gun=gun.day)
-        try:
-            fiyatlar = tcmb_cek(url)
-        except Exception:
-            continue  # hafta içi tatiller vb. (dosya yok)
-        kayitlar[gun.isoformat()] = {"tarih": gun.isoformat(), "fiyatlar": fiyatlar}
-        basarili += 1
+    log(f"TCMB geçmişi: {len(istenen)} gün çekilecek ({GECMIS_ISCI} paralel, {GECMIS_TIMEOUT} sn sınır)...")
+    baslangic = time.monotonic()
+    alinan = yok = hatali = 0
+    with ThreadPoolExecutor(max_workers=GECMIS_ISCI) as havuz:
+        isler = [havuz.submit(gun_cek, gun, bugun) for gun in istenen]
+        for i, is_ in enumerate(as_completed(isler), 1):
+            gun, fiyatlar, durum = is_.result()
+            if fiyatlar:
+                kayitlar[gun.isoformat()] = {"tarih": gun.isoformat(), "fiyatlar": fiyatlar}
+                alinan += 1
+            elif durum == "yok":
+                if gun != bugun:
+                    tatiller.add(gun.isoformat())
+                yok += 1
+            else:
+                hatali += 1
+                log(f"  {gun}: {durum}")
+            if i % 25 == 0 or i == len(isler):
+                log(f"  {i}/{len(isler)} gün işlendi ({alinan} alındı, {yok} tatil, {hatali} hata)")
+            if time.monotonic() - baslangic > GECMIS_SURE:
+                log("  Süre doldu, kalan günler bir sonraki çalışmada çekilecek.")
+                for kalan in isler:
+                    kalan.cancel()
+                break
 
-    if not gecmis.get("doldurma_tamam") and len(istenen) > 1:
-        # Ağ sorunu olduysa bir sonraki çalışmada eksikleri tekrar dener
-        gecmis["doldurma_tamam"] = basarili >= len(istenen) * 0.8
-        print(f"TCMB geçmişi: {len(istenen)} günden {basarili} tanesi alındı.")
+    eksik = [g for g in istenen if g != bugun and g.isoformat() not in kayitlar and g.isoformat() not in tatiller]
+    gecmis["doldurma_tamam"] = not eksik
+    gecmis_yaz(gecmis, kayitlar, tatiller)
+    log(f"TCMB geçmişi kaydedildi: toplam {len(kayitlar)} gün" + (f", {len(eksik)} gün sonra denenecek." if eksik else "."))
+
+
+def gecmis_yaz(gecmis, kayitlar, tatiller):
+    gecmis["tatiller"] = sorted(tatiller)[-60:]
     gecmis["kayitlar"] = sorted(kayitlar.values(), key=lambda k: k["tarih"])[-GECMIS_MAKS:]
     GECMIS_DOSYA.write_text(
         json.dumps(gecmis, ensure_ascii=False, separators=(",", ":")) + "\n",
@@ -158,21 +209,29 @@ def main():
     try:
         fiyatlar = truncgil_cek()
     except Exception as hata:
-        print(f"Trunçgil'e ulaşılamadı ({hata}), TCMB deneniyor...")
+        log(f"Trunçgil'e ulaşılamadı ({hata}), TCMB deneniyor...")
         kaynak = "tcmb"
         try:
             fiyatlar = tcmb_cek()
         except Exception as hata2:
-            print(f"TCMB'ye de ulaşılamadı ({hata2}). Bu sefer veri eklenmedi.")
+            log(f"TCMB'ye de ulaşılamadı ({hata2}). Bu sefer veri eklenmedi.")
             return 0
 
     simdi = datetime.now(TR_SAATI)
     veriler = oku()
-    gecmis_guncelle(simdi)
-
     if veriler and veriler[-1].get("fiyatlar") == fiyatlar:
-        print("Fiyatlar son kayıtla aynı, yeni kayıt eklenmedi.")
-        return 0
+        log("Fiyatlar son kayıtla aynı, yeni kayıt eklenmedi.")
+    else:
+        kaydet(veriler, simdi, kaynak, fiyatlar)
+
+    try:
+        gecmis_guncelle(simdi)
+    except Exception as hata:
+        log(f"TCMB geçmişi güncellenemedi ({hata}).")
+    return 0
+
+
+def kaydet(veriler, simdi, kaynak, fiyatlar):
     zaman = simdi.strftime("%Y-%m-%dT%H:%M:%S+03:00")
     veriler.append({"zaman": zaman, "kaynak": kaynak, "fiyatlar": fiyatlar})
     veriler = veriler[-MAKS_KAYIT:]
@@ -181,8 +240,7 @@ def main():
         json.dumps(veriler, ensure_ascii=False, separators=(",", ":")) + "\n",
         encoding="utf-8",
     )
-    print(f"Kaydedildi ({kaynak}, {len(fiyatlar)} varlık). Toplam {len(veriler)} kayıt.")
-    return 0
+    log(f"Kaydedildi ({kaynak}, {len(fiyatlar)} varlık). Toplam {len(veriler)} kayıt.")
 
 
 if __name__ == "__main__":
