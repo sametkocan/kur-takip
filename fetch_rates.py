@@ -14,7 +14,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 DOSYA = Path(__file__).with_name("veriler.json")
-MAKS_KAYIT = 750
+# Kayıt seyreltme: son 7 gün her kayıt (15 dk), 7-35 gün arası saatte bir,
+# daha eskisi günde bir kayıt tutulur. Böylece 7G ve 1A grafikleri dolu kalır,
+# dosya da büyümez (en fazla ~2000 kayıt).
+TAM_GUN = 7
+SAATLIK_GUN = 35
+MAKS_KAYIT = 2000
 TR_SAATI = timezone(timedelta(hours=3))
 
 TRUNCGIL_URL = "https://finans.truncgil.com/v4/today.json"
@@ -231,10 +236,29 @@ def main():
     return 0
 
 
+def seyrelt(veriler, simdi):
+    """Eski kayıtları seyreltir: her saat / her gün için ilk kaydı tutar."""
+    sonuc, gorulen = [], set()
+    for kayit in veriler:
+        try:
+            zaman = datetime.fromisoformat(kayit["zaman"])
+        except (KeyError, ValueError):
+            continue
+        yas = simdi - zaman
+        if yas <= timedelta(days=TAM_GUN):
+            sonuc.append(kayit)
+            continue
+        anahtar = kayit["zaman"][:13] if yas <= timedelta(days=SAATLIK_GUN) else kayit["zaman"][:10]
+        if anahtar not in gorulen:
+            gorulen.add(anahtar)
+            sonuc.append(kayit)
+    return sonuc
+
+
 def kaydet(veriler, simdi, kaynak, fiyatlar):
     zaman = simdi.strftime("%Y-%m-%dT%H:%M:%S+03:00")
     veriler.append({"zaman": zaman, "kaynak": kaynak, "fiyatlar": fiyatlar})
-    veriler = veriler[-MAKS_KAYIT:]
+    veriler = seyrelt(veriler, simdi)[-MAKS_KAYIT:]
 
     DOSYA.write_text(
         json.dumps(veriler, ensure_ascii=False, separators=(",", ":")) + "\n",

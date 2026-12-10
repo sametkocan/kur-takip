@@ -194,7 +194,7 @@
   </div>
 
   <footer>
-    <p>Veriler bilgilendirme amaçlıdır, yatırım tavsiyesi değildir. Fiyatlar saatte bir güncellenir, anlık piyasa fiyatlarından farklı olabilir.</p>
+    <p>Veriler bilgilendirme amaçlıdır, yatırım tavsiyesi değildir. Fiyatlar 15 dakikada bir güncellenir, anlık piyasa fiyatlarından farklı olabilir.</p>
     <p>Kaynak: <a href="https://finans.truncgil.com" rel="noopener">Trunçgil Finans</a> ve <a href="https://www.tcmb.gov.tr" rel="noopener">T.C. Merkez Bankası</a> (döviz için yedek kaynak ve geçmiş günlerin gösterge kurları). Kâr amacı gütmeyen kişisel bir projedir.</p>
   </footer>
 </div>
@@ -313,7 +313,7 @@ function grafigiCiz() {
 
   const notlar = [`Son güncelleme: ${tarihYaz(o.son.zaman)} (${KAYNAKLAR[o.son.kaynak] || o.son.kaynak})`];
   if (veri.some(n => n.kaynak === "tcmb")) notlar.push("Geçmiş günler TCMB gösterge kurlarıdır, piyasa fiyatından biraz farklı olabilir.");
-  if (v.tur !== "doviz" && seciliDonem !== 24 && veri[0].zaman.getTime() > sinir + 36e5 * 12) notlar.push("Altın ve gümüş için geçmiş veri yok, grafik her saat gelen gerçek veriyle doluyor.");
+  if (v.tur !== "doviz" && seciliDonem !== 24 && veri[0].zaman.getTime() > sinir + 36e5 * 12) notlar.push("Altın ve gümüş için geçmiş veri yok, grafik her 15 dakikada gelen gerçek veriyle doluyor.");
   $("gNot").textContent = notlar.join(" · ");
 
   if (typeof Chart === "undefined") { $("gNot").textContent += " · Grafik yüklenemedi."; return; }
