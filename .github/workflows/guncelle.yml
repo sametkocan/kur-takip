@@ -1,0 +1,39 @@
+name: Kurları güncelle
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kur-guncelle
+  cancel-in-progress: false
+
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fiyatları çek
+        run: python fetch_rates.py
+
+      - name: Değiştiyse kaydet
+        run: |
+          if git diff --quiet -- veriler.json; then
+            echo "Değişiklik yok."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add veriler.json
+          git commit -m "Kurlar güncellendi: $(TZ=Europe/Istanbul date '+%Y-%m-%d %H:%M')"
+          git pull --rebase
+          git push

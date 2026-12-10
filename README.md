@@ -1,0 +1,20 @@
+# Kur Takip
+
+Gram altın, çeyrek altın, gümüş, dolar, euro ve sterlin fiyatlarını saatte bir kaydeden, tamamen ücretsiz çalışan basit bir site.
+
+- `fetch_rates.py`: Fiyatları çeker, `veriler.json` dosyasına ekler (son 750 kayıt tutulur).
+- `.github/workflows/guncelle.yml`: GitHub Actions ile saat başı betiği çalıştırır, değişiklik varsa kaydeder.
+- `index.html`: GitHub Pages'te yayınlanan sayfa. Ana sayfada liste, bir kura tıklayınca ayrıntı ve grafik.
+
+## Kurulum (bir kerelik)
+
+1. **Settings → Actions → General → Workflow permissions** bölümünde **Read and write permissions** seçip kaydedin.
+2. **Settings → Pages** bölümünde *Source* olarak **Deploy from a branch**, dal olarak **main** ve **/(root)** seçip kaydedin.
+3. **Actions** sekmesinde **Kurları güncelle** iş akışını açıp **Run workflow** ile ilk veriyi hemen çekin.
+
+## Veri kaynakları
+
+- [Trunçgil Finans](https://finans.truncgil.com) (ücretsiz, anahtarsız API)
+- Yedek olarak döviz kurları için [T.C. Merkez Bankası](https://www.tcmb.gov.tr) gösterge kurları. TCMB kullanım şartlarına göre bilgiler kaynak gösterilerek yayımlanabilir, ticari kullanım yazılı izne tabidir.
+
+Kâr amacı gütmeyen kişisel bir projedir. Veriler bilgilendirme amaçlıdır, yatırım tavsiyesi değildir.
