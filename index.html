@@ -174,6 +174,15 @@
   @media (max-width: 1100px) { .kartlar { grid-template-columns: repeat(3, 1fr); } }
   @media (max-width: 860px) { .alt-izgara { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 560px) {
+    .sayfa { padding: 14px 12px 28px; }
+    .alt-izgara, .sag-kolon { gap: 12px; }
+    .grafik-panel, .cevirici, .diger { padding: 14px 12px; }
+    .grafik-fiyat { font-size: 22px; }
+    .filtreler { display: flex; width: 100%; }
+    .filtreler button { flex: 1; padding: 6px 0; }
+    .istatistik { gap: 6px; margin: 12px 0; }
+    .istatistik div { padding: 6px 8px; }
+    .istatistik b { font-size: 10px; letter-spacing: .02em; white-space: nowrap; }
     .kartlar { grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .kart { padding: 10px; }
     .kart-ust { margin-bottom: 6px; gap: 6px; }
@@ -475,6 +484,7 @@ function grafigiCiz() {
     cizim = [...harita.values()];
   }
   const gunlukMu = kova === 10;
+  const dar = innerWidth < 600;
   const noktalar = cizim.map(n => ({ x: n.zaman.getTime(), y: n.satis }));
   const son = noktalar.length - 1;
 
@@ -489,7 +499,7 @@ function grafigiCiz() {
     }]},
     options: {
       responsive: true, maintainAspectRatio: false,
-      layout: { padding: { left: 6, top: 6, right: 2 } },
+      layout: { padding: { left: dar ? 2 : 6, top: 6, right: 0 } },
       animation: { duration: 400 },
       interaction: { mode: "index", intersect: false },
       plugins: {
@@ -502,8 +512,8 @@ function grafigiCiz() {
         } }
       },
       scales: {
-        x: { type: "linear", min: noktalar[0].x, max: noktalar[noktalar.length - 1].x, ticks: { color: soluk, maxTicksLimit: innerWidth < 600 ? 3 : 6, maxRotation: 0, autoSkipPadding: 16, callback: eksenYaz }, grid: { display: false }, border: { color: cizgi } },
-        y: { position: "right", ticks: { color: soluk, callback: d => tl(d, b) }, grid: { color: cizgi }, border: { display: false } }
+        x: { type: "linear", min: noktalar[0].x, max: noktalar[noktalar.length - 1].x, ticks: { color: soluk, font: { size: dar ? 10 : 12 }, maxTicksLimit: dar ? 3 : 6, maxRotation: 0, autoSkipPadding: 16, callback: eksenYaz }, grid: { display: false }, border: { color: cizgi } },
+        y: { position: "right", ticks: { color: soluk, maxTicksLimit: dar ? 5 : 8, font: { size: dar ? 10 : 12 }, callback: d => tl(d, dar && d >= 1000 ? 0 : b) }, grid: { color: cizgi }, border: { display: false } }
       }
     }
   });
