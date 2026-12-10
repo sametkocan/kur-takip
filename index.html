@@ -307,7 +307,9 @@ const bul = kod => VARLIKLAR.find(v => v.kod === kod);
 function seri(kod) {
   const saatlik = kayitlar
     .filter(k => k.fiyatlar && k.fiyatlar[kod] && k.fiyatlar[kod].satis != null)
-    .map(k => ({ zaman: new Date(k.zaman), kaynak: k.kaynak, ...k.fiyatlar[kod] }));
+    .map(k => ({ zaman: new Date(k.zaman), kaynak: k.kaynak, ...k.fiyatlar[kod] }))
+    // Trunçgil verisi varken araya giren yedek TCMB kayıtlarını çizme (kaynak farkı sıçrama yapar)
+    .filter((n, i, dizi) => n.kaynak === "truncgil" || !dizi.some(m => m.kaynak === "truncgil"));
   // Saatlik kayıtlardan önceki dönem için günlük TCMB geçmişini başa ekle
   const ilk = saatlik.length ? saatlik[0].zaman.getTime() : Infinity;
   const eski = gunluk
@@ -441,16 +443,30 @@ function grafigiCiz() {
   const eksenYaz = ms => uzun
     ? new Date(ms).toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "2-digit", timeZone: "Europe/Istanbul" })
     : zamanYaz(ms);
-  const noktalar = veri.map(n => ({ x: n.zaman.getTime(), y: n.satis }));
+  // Grafik sadeleştirme: 24S'te her kayıt; 7G'de saatte bir, daha uzun dönemlerde günde bir
+  // nokta (o saatin/günün son fiyatı). Böylece sık kayıtlar sağ uçta üst üste yığılmaz.
+  const kova = seciliDonem === 24 ? null : seciliDonem === 168 ? 13 : 10;
+  const parca = n => new Intl.DateTimeFormat("sv-SE", {
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Istanbul"
+  }).format(n.zaman).slice(0, kova);
+  let cizim = veri;
+  if (kova) {
+    const harita = new Map();
+    veri.forEach(n => harita.set(parca(n), n));
+    cizim = [...harita.values()];
+  }
+  const gunlukMu = kova === 10;
+  const noktalar = cizim.map(n => ({ x: n.zaman.getTime(), y: n.satis }));
+  const son = noktalar.length - 1;
 
   if (grafik) grafik.destroy();
   grafik = new Chart(ctx, {
     type: "line",
     data: { datasets: [{
       data: noktalar, borderColor: renk, backgroundColor: dolgu, fill: true, borderWidth: 2,
-      pointRadius: veri.length > 30 ? 0 : 3, pointBackgroundColor: renk,
+      pointRadius: c => c.dataIndex === son ? 3 : 0, pointBackgroundColor: renk,
       pointHoverRadius: 5, pointHoverBorderColor: panel, pointHoverBorderWidth: 2, clip: false,
-      tension: veri.length < 12 ? 0 : 0.3, cubicInterpolationMode: veri.length < 12 ? "default" : "monotone"
+      tension: cizim.length < 12 ? 0 : 0.3, cubicInterpolationMode: cizim.length < 12 ? "default" : "monotone"
     }]},
     options: {
       responsive: true, maintainAspectRatio: false,
@@ -460,7 +476,9 @@ function grafigiCiz() {
       plugins: {
         legend: { display: false },
         tooltip: { displayColors: false, callbacks: {
-          title: c => c.length ? zamanYaz(c[0].parsed.x) : "",
+          title: c => !c.length ? "" : gunlukMu
+            ? new Date(c[0].parsed.x).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul" })
+            : zamanYaz(c[0].parsed.x),
           label: c => tl(c.parsed.y, b) + " TL"
         } }
       },
