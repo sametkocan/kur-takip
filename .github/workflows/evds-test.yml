@@ -1,0 +1,38 @@
+name: EVDS test (geçici)
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Seri kontrolü
+        env:
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
+        shell: python
+        run: |
+          import json, os, urllib.request, urllib.error
+          k = os.environ.get("EVDS_API_KEY", "").strip()
+          print("anahtar var mı:", bool(k), "uzunluk:", len(k))
+          def al(url):
+              r = urllib.request.Request(url, headers={"key": k, "User-Agent": "kur-takip/1.0"})
+              try:
+                  with urllib.request.urlopen(r, timeout=30) as y:
+                      return y.status, y.read()
+              except urllib.error.HTTPError as h:
+                  return h.code, h.read()[:300]
+          for seri in ["TP.MK.KUL.YTL", "TP.MK.CUM.YTL", "TP.MK.F.BILESIK", "TP.DK.USD.A"]:
+              for bas in ["10-11-2026", "10-12-2024"]:
+                  url = f"https://evds3.tcmb.gov.tr/igmevdsms-dis/series={seri}&startDate={bas}&endDate=10-12-2026&type=json"
+                  kod, govde = al(url)
+                  try:
+                      v = json.loads(govde)
+                      items = v.get("items", [])
+                      alan = seri.replace(".", "_")
+                      dolu = [i for i in items if i.get(alan) not in (None, "", "null")]
+                      print(seri, bas, "HTTP", kod, "anahtarlar", list(v)[:5], "satir", len(items), "dolu", len(dolu),
+                            "ilk", dolu[0].get("Tarih") if dolu else None, "son", dolu[-1].get("Tarih") if dolu else None,
+                            "ornek_alanlar", list(items[0])[:6] if items else None, "son_deger", dolu[-1].get(alan) if dolu else None)
+                  except Exception as e:
+                      print(seri, bas, "HTTP", kod, "json degil:", govde[:200])
+          kod, govde = al("https://evds3.tcmb.gov.tr/igmevdsms-dis/serieList/type=json&code=bie_mkaltytl")
+          print("serieList HTTP", kod, govde[:1500])
