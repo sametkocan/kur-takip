@@ -252,7 +252,12 @@ function ozet(kod) {
   const s = seri(kod);
   if (!s.length) return null;
   const son = s[s.length - 1];
-  const onceki = s.length > 1 ? s[s.length - 2] : null;
+  // Değişim aynı kaynaktan bir önceki kayda göre (kaynaklar arası küçük fark yanlış değişim göstermesin)
+  let onceki = null;
+  for (let i = s.length - 2; i >= 0; i--) {
+    if (s[i].kaynak === son.kaynak) { onceki = s[i]; break; }
+  }
+  if (!onceki && s.length > 1) onceki = s[s.length - 2];
   const yuzde = onceki ? (son.satis - onceki.satis) / onceki.satis * 100 : null;
   return { son, onceki, yuzde, seri: s };
 }

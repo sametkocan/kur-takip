@@ -212,7 +212,13 @@ def oku():
 def main():
     kaynak = "truncgil"
     try:
-        fiyatlar = truncgil_cek()
+        try:
+            fiyatlar = truncgil_cek()
+        except Exception as ilk_hata:
+            # Ara sıra yarım yanıt gelebiliyor; TCMB'ye geçmeden önce bir kez daha dene
+            log(f"Trunçgil ilk denemede hata verdi ({ilk_hata}), 5 sn sonra tekrar deneniyor...")
+            time.sleep(5)
+            fiyatlar = truncgil_cek()
     except Exception as hata:
         log(f"Trunçgil'e ulaşılamadı ({hata}), TCMB deneniyor...")
         kaynak = "tcmb"
