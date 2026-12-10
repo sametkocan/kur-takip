@@ -1,39 +1,23 @@
-name: Kurları güncelle
+name: Kurları güncelle (yedek)
 
-# Zamanlama: Her çalışma bittiğinde bir sonrakini kendisi başlatır.
-# Yeni çalışma "bekleme" ortamının 14 dk bekleme süresi dolunca başlar
-# (bekleme sırasında makine kullanılmaz). Cron yedek olarak duruyor:
-# GitHub'ın zamanlayıcısı çalışırsa ya da zincir koparsa devreye girer.
+# Canlı fiyatlar artık Cloudflare Worker'da 2 dakikada bir toplanıyor (worker/ klasörü).
+# Bu iş yedek: hafta içi günde bir veriler.json ve gecmis.json'ı (TCMB kapanışları)
+# GitHub'da da günceller. İstenirse Actions sekmesinden elle de çalıştırılabilir.
 
 on:
   schedule:
-    - cron: "5,20,35,50 * * * *"
+    - cron: "40 13 * * 1-5"
   workflow_dispatch:
-    inputs:
-      zincir:
-        description: "Zincirden gelen çalışma (bekleme süresiyle başlar)"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: kur-guncelle
   cancel-in-progress: false
 
 jobs:
-  bekle:
-    if: ${{ inputs.zincir }}
-    runs-on: ubuntu-latest
-    environment: bekleme
-    steps:
-      - run: echo "Bekleme süresi doldu, güncellemeye geçiliyor."
-
   guncelle:
-    needs: bekle
-    if: ${{ !cancelled() && (needs.bekle.result == 'success' || needs.bekle.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -59,37 +43,3 @@ jobs:
           git commit -m "Kurlar güncellendi: $(TZ=Europe/Istanbul date '+%Y-%m-%d %H:%M')"
           git pull --rebase
           git push
-
-  zincir:
-    needs: guncelle
-    if: ${{ always() && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Sonraki çalışmayı başlat
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          BU_CALISMA: ${{ github.run_id }}
-        run: |
-          # Güvenlik: bekleme süresi ayarlı değilse zinciri başlatma
-          # (yoksa çalışmalar arka arkaya dönerdi).
-          sure=$(gh api "repos/$REPO/environments/bekleme" \
-            --jq '[.protection_rules[]? | select(.type=="wait_timer") | .wait_timer] | max // 0' 2>/dev/null || echo 0)
-          if [ "${sure:-0}" -lt 10 ]; then
-            echo "::warning::'bekleme' ortamında en az 10 dk bekleme süresi yok, zincir başlatılmadı."
-            exit 0
-          fi
-          # Sırada başka çalışma varsa ikinci bir zincir açma.
-          bekleyen=0
-          for durum in queued waiting pending in_progress requested; do
-            n=$(gh api "repos/$REPO/actions/workflows/guncelle.yml/runs?status=$durum&per_page=20" \
-              --jq "[.workflow_runs[] | select(.id != $BU_CALISMA)] | length")
-            bekleyen=$((bekleyen + n))
-          done
-          if [ "$bekleyen" -gt 0 ]; then
-            echo "Sırada zaten çalışma var, yenisi başlatılmadı."
-            exit 0
-          fi
-          gh api -X POST "repos/$REPO/actions/workflows/guncelle.yml/dispatches" \
-            -f ref=main -f 'inputs[zincir]=true'
-          echo "Sonraki çalışma $sure dk sonra başlayacak."

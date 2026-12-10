@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kur Takip · Döviz ve Altın</title>
-<meta name="description" content="Gram altın, çeyrek altın, gümüş, dolar, euro, sterlin ve diğer döviz kurları. 15 dakikada bir güncellenen ücretsiz takip sitesi.">
+<meta name="description" content="Gram altın, çeyrek altın, gümüş, dolar, euro, sterlin ve diğer döviz kurları. birkaç dakikada bir güncellenen ücretsiz takip sitesi.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Kur Takip · Döviz ve Altın">
-<meta property="og:description" content="Altın, gümüş ve döviz kurları; grafikler ve çevirici. 15 dakikada bir güncellenir.">
+<meta property="og:description" content="Altın, gümüş ve döviz kurları; grafikler ve çevirici. Birkaç dakikada bir güncellenir.">
 <meta property="og:url" content="https://sametkocan.github.io/kur-takip/">
 <meta property="og:image" content="https://sametkocan.github.io/kur-takip/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -292,7 +292,7 @@
   </div>
 
   <footer>
-    <p>Veriler bilgilendirme amaçlıdır, yatırım tavsiyesi değildir. Fiyatlar 15 dakikada bir güncellenir, anlık piyasa fiyatlarından farklı olabilir.</p>
+    <p>Veriler bilgilendirme amaçlıdır, yatırım tavsiyesi değildir. Fiyatlar birkaç dakikada bir güncellenir, anlık piyasa fiyatlarından farklı olabilir.</p>
     <p>Kaynak: <a href="https://finans.truncgil.com" rel="noopener">Trunçgil Finans</a> ve <a href="https://www.tcmb.gov.tr" rel="noopener">T.C. Merkez Bankası</a> (döviz için yedek kaynak ve geçmiş günlerin gösterge kurları). Kâr amacı gütmeyen kişisel bir projedir.</p>
   </footer>
 </div>
@@ -464,7 +464,7 @@ function grafigiCiz() {
 
   const notlar = [`Son güncelleme: ${tarihYaz(o.son.zaman)} (${KAYNAKLAR[o.son.kaynak] || o.son.kaynak})`];
   if (veri.some(n => n.kaynak === "tcmb")) notlar.push("Geçmiş günler TCMB gösterge kurlarıdır, piyasa fiyatından biraz farklı olabilir.");
-  if (v.tur !== "doviz" && seciliDonem !== 24 && veri[0].zaman.getTime() > sinir + 36e5 * 12) notlar.push("Altın ve gümüş için geçmiş veri yok, grafik her 15 dakikada gelen gerçek veriyle doluyor.");
+  if (v.tur !== "doviz" && seciliDonem !== 24 && veri[0].zaman.getTime() > sinir + 36e5 * 12) notlar.push("Altın ve gümüş için geçmiş veri yok, grafik düzenli gelen gerçek veriyle doluyor.");
   $("gNot").textContent = notlar.join(" · ");
 
   if (typeof Chart === "undefined") { $("gNot").textContent += " · Grafik yüklenemedi."; return; }
@@ -666,9 +666,17 @@ try { kayitliTema = localStorage.getItem("tema"); } catch (e) {}
 temaAyarla(kayitliTema || (matchMedia("(prefers-color-scheme: dark)").matches ? "koyu" : "acik"));
 ceviriciKur();
 
-const jsonAl = ad => fetch(ad + "?t=" + Date.now(), { cache: "no-store" }).then(r => r.json());
+const jsonAl = ad => fetch(ad + (ad.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" }).then(r => {
+  if (!r.ok) throw new Error(ad + " " + r.status);
+  return r.json();
+});
+
+// Canlı veri servisi (Cloudflare Worker): 2 dakikada bir güncellenir.
+// Ulaşılamazsa site GitHub'daki veriler.json / gecmis.json ile çalışır.
+const API = "";
 
 let sonZaman = null;
+let sabitKayitlar = [], sabitGunluk = [], canliKayitlar = [], canliGunluk = [];
 
 // Tüm varlıkların birlikte güncellendiği son kayıt (yedek TCMB kaydında altın olmaz)
 function tamKayit() {
@@ -679,24 +687,62 @@ function tamKayit() {
   return null;
 }
 
+// GitHub'daki eski kayıtlarla canlı servisteki kayıtları birleştirir
+function birlestir() {
+  const kayitHarita = new Map();
+  for (const k of sabitKayitlar.concat(canliKayitlar)) if (k && k.zaman) kayitHarita.set(k.zaman, k);
+  const gunHarita = new Map();
+  for (const g of sabitGunluk.concat(canliGunluk)) if (g && g.tarih) gunHarita.set(g.tarih, g);
+  return {
+    yeni: [...kayitHarita.values()].sort((a, b) => a.zaman < b.zaman ? -1 : 1),
+    gun: [...gunHarita.values()].sort((a, b) => a.tarih < b.tarih ? -1 : 1),
+  };
+}
+
+function ekranaYaz() {
+  const { yeni, gun } = birlestir();
+  const yeniZaman = yeni.length ? yeni[yeni.length - 1].zaman : "";
+  if (yeniZaman === sonZaman && gun.length === gunluk.length) return;  // değişiklik yok
+  sonZaman = yeniZaman;
+  gunluk = gun;
+  kayitlar = yeni;
+  $("guncelleme").textContent = kayitlar.length
+    ? "Son güncelleme: " + tarihYaz((tamKayit() || kayitlar[kayitlar.length - 1]).zaman)
+    : "Henüz veri yok, ilk güncelleme birkaç dakika içinde gelir.";
+  kartlariCiz();
+  grafigiCiz();
+  cevir();
+  uyariGoster();
+}
+
 function veriYukle() {
-  return Promise.all([jsonAl("veriler.json"), jsonAl("gecmis.json").catch(() => null)])
-  .then(([veri, gecmis]) => {
-    const yeni = (Array.isArray(veri) ? veri : []).sort((a, b) => a.zaman < b.zaman ? -1 : 1);
-    const yeniZaman = yeni.length ? yeni[yeni.length - 1].zaman : "";
-    if (yeniZaman === sonZaman) return;  // değişiklik yok
-    sonZaman = yeniZaman;
-    gunluk = gecmis && Array.isArray(gecmis.kayitlar) ? gecmis.kayitlar : [];
-    kayitlar = yeni;
-    $("guncelleme").textContent = kayitlar.length
-      ? "Son güncelleme: " + tarihYaz((tamKayit() || kayitlar[kayitlar.length - 1]).zaman)
-      : "Henüz veri yok, ilk güncelleme birkaç dakika içinde gelir.";
-    kartlariCiz();
-    grafigiCiz();
-    cevir();
-    uyariGoster();
+  return Promise.all([
+    jsonAl("veriler.json").catch(() => null),
+    jsonAl("gecmis.json").catch(() => null),
+    API ? jsonAl(API + "/veri").catch(() => null) : null,
+  ])
+  .then(([veri, gecmis, canli]) => {
+    if (Array.isArray(veri)) sabitKayitlar = veri;
+    if (gecmis && Array.isArray(gecmis.kayitlar)) sabitGunluk = gecmis.kayitlar;
+    if (canli && Array.isArray(canli.kayitlar)) {
+      canliKayitlar = canli.kayitlar;
+      canliGunluk = Array.isArray(canli.gunluk) ? canli.gunluk : [];
+    }
+    if (!sabitKayitlar.length && !canliKayitlar.length) throw new Error("veri yok");
+    ekranaYaz();
   })
   .catch(() => { if (!kayitlar.length) $("guncelleme").textContent = "Veriler yüklenemedi. Sayfayı yenilemeyi deneyin."; });
+}
+
+// Sadece en son fiyatı alır (az veri); yeni bir şey varsa ekrana ekler
+function sonFiyatiAl() {
+  if (!API) return veriYukle();
+  return jsonAl(API + "/son").then(son => {
+    if (!son || !son.zaman) return;
+    if (canliKayitlar.length && canliKayitlar[canliKayitlar.length - 1].zaman === son.zaman) return;
+    canliKayitlar = canliKayitlar.concat([son]);
+    ekranaYaz();
+  }).catch(() => {});
 }
 
 // Hafta sonu piyasa kapalı notu; hafta içi veri 1 saatten eskiyse uyarı
@@ -724,9 +770,10 @@ function uyariGoster() {
 
 veriYukle();
 setInterval(uyariGoster, 60 * 1000);
-// Sayfa açık kaldıkça 5 dakikada bir yeni veri var mı bakar
-setInterval(() => { if (!document.hidden) veriYukle(); }, 5 * 60 * 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) veriYukle(); });
+// Sayfa açık kaldıkça 2 dakikada bir yeni fiyat var mı bakar, yarım saatte bir her şeyi yeniler
+setInterval(() => { if (!document.hidden) sonFiyatiAl(); }, 2 * 60 * 1000);
+setInterval(() => { if (!document.hidden) veriYukle(); }, 30 * 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sonFiyatiAl(); });
 </script>
 </body>
 </html>
