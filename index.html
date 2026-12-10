@@ -768,12 +768,24 @@ function uyariGoster() {
   }
 }
 
-veriYukle();
 setInterval(uyariGoster, 60 * 1000);
-// Sayfa açık kaldıkça 2 dakikada bir yeni fiyat var mı bakar, yarım saatte bir her şeyi yeniler
-setInterval(() => { if (!document.hidden) sonFiyatiAl(); }, 2 * 60 * 1000);
+// Sayfa açık kaldıkça yeni fiyatı bekler: servis 2 dakikada bir kayıt atar, bir sonraki
+// kaydın gelmesi beklenen ana göre sorar (en geç 2 dk, en erken 15 sn sonra). Yarım saatte bir her şeyi yeniler.
+let bekleme = null;
+function sonrakiniPlanla() {
+  clearTimeout(bekleme);
+  const son = canliKayitlar.length ? new Date(canliKayitlar[canliKayitlar.length - 1].zaman).getTime() : 0;
+  let sure = son ? son + 2 * 60 * 1000 + 15 * 1000 - Date.now() : 2 * 60 * 1000;
+  if (sure < 15 * 1000) sure = 15 * 1000;
+  if (sure > 2 * 60 * 1000) sure = 2 * 60 * 1000;
+  bekleme = setTimeout(() => {
+    if (document.hidden) return sonrakiniPlanla();
+    sonFiyatiAl().finally(sonrakiniPlanla);
+  }, sure);
+}
+veriYukle().finally(() => { if (API) sonrakiniPlanla(); });
 setInterval(() => { if (!document.hidden) veriYukle(); }, 30 * 60 * 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) sonFiyatiAl(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sonFiyatiAl().finally(() => API && sonrakiniPlanla()); });
 </script>
 </body>
 </html>
