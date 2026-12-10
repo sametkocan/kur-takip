@@ -171,7 +171,20 @@
   footer a { color: inherit; }
   [hidden] { display: none !important; }
 
-  @media (max-width: 1100px) { .kartlar { grid-template-columns: repeat(3, 1fr); } }
+  /* Geniş ekranlar (1440px+): daha geniş sayfa ve yüksek grafik */
+  @media (min-width: 1440px) {
+    .sayfa { max-width: 1400px; }
+    .alt-izgara { grid-template-columns: minmax(0, 1fr) 380px; }
+    .grafik-kutu { height: 420px; }
+  }
+  /* Laptop / tablet yatay: kartlar 3'lü, grafik tam genişlik, çevirici ve diğer dövizler yan yana */
+  @media (max-width: 1100px) {
+    .kartlar { grid-template-columns: repeat(3, 1fr); }
+    .alt-izgara { grid-template-columns: minmax(0, 1fr); }
+    .sag-kolon { grid-template-columns: 1fr 1fr; align-items: start; }
+  }
+  /* Küçük tablet ve telefon: tek sütun */
+  @media (max-width: 640px) { .sag-kolon { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 860px) { .alt-izgara { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 560px) {
     .sayfa { padding: 14px 12px 28px; }
