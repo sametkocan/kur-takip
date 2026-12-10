@@ -443,6 +443,15 @@ const jsonAl = ad => fetch(ad + "?t=" + Date.now(), { cache: "no-store" }).then(
 
 let sonZaman = null;
 
+// Tüm varlıkların birlikte güncellendiği son kayıt (yedek TCMB kaydında altın olmaz)
+function tamKayit() {
+  for (let i = kayitlar.length - 1; i >= 0; i--) {
+    const f = kayitlar[i].fiyatlar || {};
+    if (VARLIKLAR.every(v => f[v.kod])) return kayitlar[i];
+  }
+  return null;
+}
+
 function veriYukle() {
   return Promise.all([jsonAl("veriler.json"), jsonAl("gecmis.json").catch(() => null)])
   .then(([veri, gecmis]) => {
@@ -453,7 +462,7 @@ function veriYukle() {
     gunluk = gecmis && Array.isArray(gecmis.kayitlar) ? gecmis.kayitlar : [];
     kayitlar = yeni;
     $("guncelleme").textContent = kayitlar.length
-      ? "Son güncelleme: " + tarihYaz(kayitlar[kayitlar.length - 1].zaman)
+      ? "Son güncelleme: " + tarihYaz((tamKayit() || kayitlar[kayitlar.length - 1]).zaman)
       : "Henüz veri yok, ilk güncelleme birkaç dakika içinde gelir.";
     kartlariCiz();
     grafigiCiz();
