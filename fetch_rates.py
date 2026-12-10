@@ -83,6 +83,10 @@ def truncgil_cek():
         alis, satis = sayi(kalem.get("Buying")), sayi(kalem.get("Selling"))
         if alis is None and satis is None:
             continue
+        if anahtar == "JPY" and satis is not None and satis < 0.05:
+            # Trunçgil JPY'yi 100 kat küçük veriyor; 1 JPY = ~0,3 TL olacak şekilde düzelt
+            alis = sayi(alis * 100) if alis is not None else None
+            satis = sayi(satis * 100)
         fiyatlar[anahtar] = {"alis": alis, "satis": satis}
     if not fiyatlar:
         raise ValueError("Trunçgil yanıtında beklenen alanlar yok")
