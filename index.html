@@ -673,7 +673,7 @@ const jsonAl = ad => fetch(ad + (ad.includes("?") ? "&" : "?") + "t=" + Date.now
 
 // Canlı veri servisi (Cloudflare Worker): 2 dakikada bir güncellenir.
 // Ulaşılamazsa site GitHub'daki veriler.json / gecmis.json ile çalışır.
-const API = "";
+const API = "https://kur-takip.sametkocan14.workers.dev";
 
 let sonZaman = null;
 let sabitKayitlar = [], sabitGunluk = [], canliKayitlar = [], canliGunluk = [];
@@ -759,7 +759,7 @@ function uyariGoster() {
     kutu.hidden = false;
   } else if (tam) {
     const dakika = Math.round((simdi - new Date(tam.zaman)) / 60000);
-    if (dakika > 60) {
+    if (dakika > 20) {
       const sure = dakika < 120 ? `${dakika} dakikadır` : dakika < 48 * 60 ? `${Math.floor(dakika / 60)} saattir` : `${Math.floor(dakika / 1440)} gündür`;
       kutu.textContent = `Dikkat: veriler ${sure} güncellenmedi. Gösterilen fiyatlar eski olabilir.`;
       kutu.classList.add("eski");
