@@ -41,8 +41,15 @@ VARLIKLAR = {
     "USD": "USD",
     "EUR": "EUR",
     "GBP": "GBP",
+    "CHF": "CHF",
+    "JPY": "JPY",
+    "SAR": "SAR",
+    "RUB": "RUB",
+    "CAD": "CAD",
+    "AUD": "AUD",
+    "AED": "AED",
 }
-DOVIZLER = ["USD", "EUR", "GBP"]
+DOVIZLER = ["USD", "EUR", "GBP", "CHF", "JPY", "SAR", "RUB", "CAD", "AUD", "AED"]
 
 
 def indir(url, timeout=20):
@@ -62,7 +69,8 @@ def sayi(deger):
         if "," in deger:
             deger = deger.replace(".", "").replace(",", ".")
     try:
-        return round(float(deger), 4)
+        sayi_ = float(deger)
+        return round(sayi_, 6 if abs(sayi_) < 1 else 4)
     except (TypeError, ValueError):
         return None
 
@@ -92,6 +100,11 @@ def tcmb_cek(url=TCMB_URL, timeout=20):
         satis = sayi(kur.findtext("ForexSelling"))
         if alis is None and satis is None:
             continue
+        # TCMB bazı kurları birden fazla birim için verir (ör. 100 JPY); 1 birime çevir
+        birim = sayi(kur.findtext("Unit")) or 1
+        if birim != 1:
+            alis = sayi(alis / birim) if alis is not None else None
+            satis = sayi(satis / birim) if satis is not None else None
         fiyatlar[kod] = {"alis": alis, "satis": satis}
     if not fiyatlar:
         raise ValueError("TCMB yanıtında döviz kuru bulunamadı")
@@ -146,24 +159,36 @@ def gecmis_guncelle(simdi):
     bugun = simdi.date()
     istenen = []
 
+    # Döviz listesi değiştiyse (yeni kur eklendiyse) geçmişi bir kez yeniden doldur
+    yenile = set(gecmis.get("dovizler", ["USD", "EUR", "GBP"])) != set(DOVIZLER)
+    if yenile:
+        gecmis["doldurma_tamam"] = False
+
+    def eksik_mi(g):
+        if g not in kayitlar:
+            return True
+        return yenile and any(d not in kayitlar[g]["fiyatlar"] for d in DOVIZLER)
+
     if not gecmis.get("doldurma_tamam"):
         for once in range(GECMIS_GUN, 0, -1):
             gun = bugun - timedelta(days=once)
             g = gun.isoformat()
-            if gun.weekday() < 5 and g not in kayitlar and g not in tatiller:
+            if gun.weekday() < 5 and g not in tatiller and eksik_mi(g):
                 istenen.append(gun)
-    if (bugun.weekday() < 5 and bugun.isoformat() not in kayitlar
+    if (bugun.weekday() < 5 and eksik_mi(bugun.isoformat())
             and (simdi.hour, simdi.minute) >= (15, 45)):
         istenen.append(bugun)
     if not istenen:
         if not gecmis.get("doldurma_tamam"):
             gecmis["doldurma_tamam"] = True
+            gecmis["dovizler"] = DOVIZLER
             gecmis_yaz(gecmis, kayitlar, tatiller)
         return
 
     log(f"TCMB geçmişi: {len(istenen)} gün çekilecek ({GECMIS_ISCI} paralel, {GECMIS_TIMEOUT} sn sınır)...")
     baslangic = time.monotonic()
     alinan = yok = hatali = 0
+    bitti = True
     with ThreadPoolExecutor(max_workers=GECMIS_ISCI) as havuz:
         isler = [havuz.submit(gun_cek, gun, bugun) for gun in istenen]
         for i, is_ in enumerate(as_completed(isler), 1):
@@ -184,10 +209,13 @@ def gecmis_guncelle(simdi):
                 log("  Süre doldu, kalan günler bir sonraki çalışmada çekilecek.")
                 for kalan in isler:
                     kalan.cancel()
+                bitti = False
                 break
 
     eksik = [g for g in istenen if g != bugun and g.isoformat() not in kayitlar and g.isoformat() not in tatiller]
-    gecmis["doldurma_tamam"] = not eksik
+    gecmis["doldurma_tamam"] = not eksik and bitti
+    if gecmis["doldurma_tamam"]:
+        gecmis["dovizler"] = DOVIZLER
     gecmis_yaz(gecmis, kayitlar, tatiller)
     log(f"TCMB geçmişi kaydedildi: toplam {len(kayitlar)} gün" + (f", {len(eksik)} gün sonra denenecek." if eksik else "."))
 

@@ -1,6 +1,6 @@
 # Kur Takip
 
-Gram altın, çeyrek altın, gümüş, dolar, euro ve sterlin fiyatlarını 15 dakikada bir kaydeden, tamamen ücretsiz çalışan basit bir site.
+Gram altın, çeyrek altın, gümüş, dolar, euro , sterlin ve 7 döviz daha (CHF, JPY, SAR, RUB, CAD, AUD, AED) fiyatlarını 15 dakikada bir kaydeden, tamamen ücretsiz çalışan basit bir site.
 
 - `fetch_rates.py`: Fiyatları çeker, `veriler.json` dosyasına ekler (son 7 gün tam, 35 güne kadar saatlik, daha eskisi günlük tutulur).
 - `.github/workflows/guncelle.yml`: GitHub Actions ile 15 dakikada bir betiği çalıştırır, değişiklik varsa kaydeder.

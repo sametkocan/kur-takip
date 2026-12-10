@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kur Takip · Döviz ve Altın</title>
+<meta name="description" content="Gram altın, çeyrek altın, gümüş, dolar, euro, sterlin ve diğer döviz kurları. 15 dakikada bir güncellenen ücretsiz takip sitesi.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kur Takip · Döviz ve Altın">
+<meta property="og:description" content="Altın, gümüş ve döviz kurları; grafikler ve çevirici. 15 dakikada bir güncellenir.">
+<meta property="og:url" content="https://sametkocan.github.io/kur-takip/">
+<meta property="og:image" content="https://sametkocan.github.io/kur-takip/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="tr_TR">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316181d'/%3E%3Ctext x='16' y='23' font-size='20' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23fff'%3E%E2%82%BA%3C/text%3E%3C/svg%3E">
 <style>
   :root {
@@ -63,10 +73,27 @@
   .panel { background: var(--panel); border: 1px solid var(--cizgi); border-radius: 10px; box-shadow: var(--golge); }
 
   .kartlar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
-  .kart { padding: 14px; cursor: pointer; text-align: left; font: inherit; color: inherit; transition: box-shadow .15s, border-color .15s, transform .15s; }
+  .kart { position: relative; padding: 14px; cursor: pointer; text-align: left; font: inherit; color: inherit; transition: box-shadow .15s, border-color .15s, transform .15s; }
   .kart:hover { box-shadow: var(--golge-hover); transform: translateY(-1px); }
   .kart.secili { border-color: var(--vurgu); box-shadow: 0 0 0 1px var(--vurgu), var(--golge-hover); }
-  .kart-ust { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .yildiz { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--soluk); font-size: 16px; line-height: 1; cursor: pointer; opacity: .45; }
+  .yildiz:hover { opacity: 1; background: var(--bg); }
+  .yildiz.acik { color: #d4a017; opacity: 1; }
+  .sag-kolon { display: grid; gap: 16px; }
+  .diger { padding: 18px; }
+  .diger h2 { font-size: 15px; margin: 0 0 8px; }
+  .diger-satir { position: relative; display: grid; grid-template-columns: 1fr auto auto 26px; align-items: center; gap: 8px; padding: 8px 6px; border-top: 1px solid var(--cizgi); cursor: pointer; border-radius: 6px; }
+  .diger-satir:first-of-type { border-top: 0; }
+  .diger-satir:hover, .diger-satir.secili { background: var(--bg); }
+  .diger-satir .yildiz { position: static; }
+  .diger-satir > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .diger-satir b { font-weight: 600; font-size: 14px; }
+  .diger-satir small { color: var(--soluk); font-size: 12px; margin-left: 4px; }
+  .diger-satir .rozet { margin: 0; }
+  .diger .not { font-size: 12px; color: var(--soluk); margin: 10px 0 0; }
+  .uyari { font-size: 13px; padding: 8px 12px; border-radius: 8px; margin: -6px 0 14px; border: 1px solid var(--cizgi); background: var(--panel); color: var(--soluk); }
+  .uyari.eski { border-color: #e0b84a; background: rgba(224, 184, 74, .12); color: var(--fg); }
+  .kart-ust { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding-right: 20px; }
   .ikon { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
   .ikon.altin { background: #f6e7b0; color: #7a5a00; }
   .ikon.gumus { background: #e3e6ea; color: #4b5563; }
@@ -151,6 +178,7 @@
       <span class="tema-yazi">Koyu tema</span><span class="ray"></span>
     </button>
   </header>
+  <div class="uyari" id="uyari" hidden></div>
 
   <section class="kartlar" id="kartlar" aria-label="Güncel fiyatlar"></section>
 
@@ -178,6 +206,7 @@
       <p class="grafik-not" id="gNot"></p>
     </section>
 
+    <div class="sag-kolon">
     <section class="panel cevirici">
       <h2>Çevirici</h2>
       <div class="alan">
@@ -199,6 +228,13 @@
       </div>
       <p class="not">TL'den çevirirken satış, TL'ye çevirirken alış fiyatı kullanılır.</p>
     </section>
+
+    <section class="panel diger" aria-label="Diğer dövizler">
+      <h2>Diğer Dövizler</h2>
+      <div id="digerListe"></div>
+      <p class="not">☆ ile sabitlediğin birim en üstteki kartlara taşınır.</p>
+    </section>
+    </div>
   </div>
 
   <footer>
@@ -215,8 +251,28 @@ const VARLIKLAR = [
   { kod: "gumus",        ad: "Gümüş",        alt: "gram",    ikon: "Ag", tur: "gumus" },
   { kod: "USD",          ad: "Dolar",        alt: "USD",     ikon: "$",  tur: "doviz" },
   { kod: "EUR",          ad: "Euro",         alt: "EUR",     ikon: "€",  tur: "doviz" },
-  { kod: "GBP",          ad: "Sterlin",      alt: "GBP",     ikon: "£",  tur: "doviz" }
+  { kod: "GBP",          ad: "Sterlin",      alt: "GBP",     ikon: "£",  tur: "doviz" },
+  { kod: "CHF", ad: "İsviçre Frangı",    alt: "CHF", ikon: "Fr", tur: "doviz", ek: true },
+  { kod: "JPY", ad: "Japon Yeni",        alt: "JPY", ikon: "¥",  tur: "doviz", ek: true },
+  { kod: "SAR", ad: "Suudi Riyali",      alt: "SAR", ikon: "SR", tur: "doviz", ek: true },
+  { kod: "RUB", ad: "Rus Rublesi",       alt: "RUB", ikon: "₽",  tur: "doviz", ek: true },
+  { kod: "CAD", ad: "Kanada Doları",     alt: "CAD", ikon: "C$", tur: "doviz", ek: true },
+  { kod: "AUD", ad: "Avustralya Doları", alt: "AUD", ikon: "A$", tur: "doviz", ek: true },
+  { kod: "AED", ad: "BAE Dirhemi",       alt: "AED", ikon: "Dh", tur: "doviz", ek: true }
 ];
+const ANA = VARLIKLAR.filter(v => !v.ek);
+
+let favoriler = [];
+try { favoriler = JSON.parse(localStorage.getItem("favoriler") || "[]").filter(k => VARLIKLAR.some(v => v.kod === k)); } catch (e) {}
+function favoriDegistir(kod) {
+  favoriler = favoriler.includes(kod) ? favoriler.filter(k => k !== kod) : [...favoriler, kod];
+  try { localStorage.setItem("favoriler", JSON.stringify(favoriler)); } catch (e) {}
+  kartlariCiz();
+}
+const yildizHtml = kod => {
+  const acik = favoriler.includes(kod);
+  return `<button type="button" class="yildiz${acik ? " acik" : ""}" data-yildiz="${kod}" aria-pressed="${acik}" title="${acik ? "Sabitlemeyi kaldır" : "Üste sabitle"}" aria-label="${acik ? "Sabitlemeyi kaldır" : "Üste sabitle"}">${acik ? "★" : "☆"}</button>`;
+};
 const KAYNAKLAR = { truncgil: "Trunçgil Finans", tcmb: "TCMB" };
 
 let kayitlar = [];
@@ -271,11 +327,15 @@ function rozet(yuzde) {
 }
 
 function kartlariCiz() {
-  $("kartlar").innerHTML = VARLIKLAR.map(v => {
+  const sirali = VARLIKLAR.filter(v => favoriler.includes(v.kod))
+    .sort((a, b) => favoriler.indexOf(a.kod) - favoriler.indexOf(b.kod))
+    .concat(ANA.filter(v => !favoriler.includes(v.kod)));
+  $("kartlar").innerHTML = sirali.map(v => {
     const o = ozet(v.kod);
     const b = o ? basamak(o.son.satis) : 2;
     const makas = o && o.son.alis != null ? o.son.satis - o.son.alis : null;
-    return `<button type="button" class="panel kart${v.kod === secili ? " secili" : ""}" data-kod="${v.kod}">
+    return `<div role="button" tabindex="0" class="panel kart${v.kod === secili ? " secili" : ""}" data-kod="${v.kod}">
+      ${yildizHtml(v.kod)}
       <div class="kart-ust">
         <span class="ikon ${v.tur}">${v.ikon}</span>
         <span class="kart-ad">${v.ad}<small>${v.alt}</small></span>
@@ -287,16 +347,37 @@ function kartlariCiz() {
         <dt class="satis">Satış</dt><dd class="satis">${o ? tl(o.son.satis, b) : "-"}</dd>
         <dt>Makas</dt><dd>${tl(makas, b)}</dd>
       </dl>
-    </button>`;
+    </div>`;
   }).join("");
-  document.querySelectorAll(".kart").forEach(k =>
-    k.addEventListener("click", () => varlikSec(k.dataset.kod)));
+
+  const digerler = VARLIKLAR.filter(v => v.ek && !favoriler.includes(v.kod));
+  $("digerListe").innerHTML = digerler.length ? digerler.map(v => {
+    const o = ozet(v.kod);
+    return `<div role="button" tabindex="0" class="diger-satir${v.kod === secili ? " secili" : ""}" data-kod="${v.kod}">
+      <span><b>${v.ad}</b><small>${v.alt}</small></span>
+      <span class="sayi">${o ? tl(o.son.satis, basamak(o.son.satis)) : "-"}</span>
+      ${o ? rozet(o.yuzde) : '<span class="rozet">-</span>'}
+      ${yildizHtml(v.kod)}
+    </div>`;
+  }).join("") : '<p class="not">Hepsi üstte sabitli.</p>';
+
+  document.querySelectorAll(".kart, .diger-satir").forEach(k => {
+    k.addEventListener("click", e => {
+      const y = e.target.closest("[data-yildiz]");
+      if (y) { e.stopPropagation(); favoriDegistir(y.dataset.yildiz); return; }
+      varlikSec(k.dataset.kod);
+      if (k.classList.contains("diger-satir") && innerWidth < 860) $("grafikKutu").scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    k.addEventListener("keydown", e => {
+      if ((e.key === "Enter" || e.key === " ") && e.target === k) { e.preventDefault(); varlikSec(k.dataset.kod); }
+    });
+  });
 }
 
 function varlikSec(kod) {
   if (kod === secili) return;
   secili = kod;
-  document.querySelectorAll(".kart").forEach(k => k.classList.toggle("secili", k.dataset.kod === kod));
+  document.querySelectorAll(".kart, .diger-satir").forEach(k => k.classList.toggle("secili", k.dataset.kod === kod));
   const kutu = $("grafikKutu");
   kutu.classList.add("soluyor");
   setTimeout(() => { grafigiCiz(); kutu.classList.remove("soluyor"); }, 180);
@@ -379,7 +460,7 @@ function grafigiCiz() {
 }
 
 function ceviriciKur() {
-  const secenekler = ["USD", "EUR", "GBP", "gram_altin", "ceyrek_altin", "gumus"]
+  const secenekler = ["USD", "EUR", "GBP", "gram_altin", "ceyrek_altin", "gumus", ...VARLIKLAR.filter(v => v.ek).map(v => v.kod)]
     .map(k => `<option value="${k}">${bul(k).ad}</option>`).join("");
   $("ustSecim").innerHTML = secenekler;
   $("altSecim").innerHTML = secenekler;
@@ -447,7 +528,7 @@ let sonZaman = null;
 function tamKayit() {
   for (let i = kayitlar.length - 1; i >= 0; i--) {
     const f = kayitlar[i].fiyatlar || {};
-    if (VARLIKLAR.every(v => f[v.kod])) return kayitlar[i];
+    if (ANA.every(v => f[v.kod])) return kayitlar[i];
   }
   return null;
 }
@@ -467,11 +548,36 @@ function veriYukle() {
     kartlariCiz();
     grafigiCiz();
     cevir();
+    uyariGoster();
   })
   .catch(() => { if (!kayitlar.length) $("guncelleme").textContent = "Veriler yüklenemedi. Sayfayı yenilemeyi deneyin."; });
 }
 
+// Hafta sonu piyasa kapalı notu; hafta içi veri 1 saatten eskiyse uyarı
+function uyariGoster() {
+  const kutu = $("uyari");
+  const tam = tamKayit();
+  const simdi = new Date();
+  const gun = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "Europe/Istanbul" }).format(simdi);
+  const haftaSonu = gun === "Sat" || gun === "Sun";
+  kutu.hidden = true;
+  kutu.className = "uyari";
+  if (haftaSonu) {
+    kutu.textContent = "Hafta sonu piyasalar kapalı. Fiyatlar pazartesiye kadar pek değişmeyebilir.";
+    kutu.hidden = false;
+  } else if (tam) {
+    const dakika = Math.round((simdi - new Date(tam.zaman)) / 60000);
+    if (dakika > 60) {
+      const sure = dakika < 120 ? `${dakika} dakikadır` : dakika < 48 * 60 ? `${Math.floor(dakika / 60)} saattir` : `${Math.floor(dakika / 1440)} gündür`;
+      kutu.textContent = `Dikkat: veriler ${sure} güncellenmedi. Gösterilen fiyatlar eski olabilir.`;
+      kutu.classList.add("eski");
+      kutu.hidden = false;
+    }
+  }
+}
+
 veriYukle();
+setInterval(uyariGoster, 60 * 1000);
 // Sayfa açık kaldıkça 5 dakikada bir yeni veri var mı bakar
 setInterval(() => { if (!document.hidden) veriYukle(); }, 5 * 60 * 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) veriYukle(); });
