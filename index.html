@@ -143,8 +143,24 @@
   .alan-ic { display: flex; gap: 8px; align-items: center; }
   .alan input, .alan select { font: inherit; color: var(--fg); background: transparent; border: 0; outline: none; }
   .alan input { flex: 1; min-width: 0; width: 100%; font-size: 20px; font-weight: 600; }
-  .alan select { font-weight: 600; cursor: pointer; }
-  .alan select option { background: var(--panel); }
+  .alan select { display: none !important; }
+  .alan { position: relative; }
+  .alan input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  .alan input::-webkit-outer-spin-button, .alan input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .secici-btn { display: flex; align-items: center; gap: 8px; flex: none; font: inherit; font-weight: 600; font-size: 14px; color: var(--fg); background: var(--panel); border: 1px solid var(--cizgi); border-radius: 999px; padding: 4px 10px 4px 4px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+  .secici-btn:hover, .secici-btn[aria-expanded="true"] { border-color: var(--vurgu); box-shadow: 0 0 0 3px var(--vurgu-zemin); }
+  .secici-btn .ikon, .secici-satir .ikon { width: 24px; height: 24px; font-size: 11px; }
+  .secici-btn .ok { width: 10px; height: 10px; color: var(--soluk); transition: transform .2s; }
+  .secici-btn[aria-expanded="true"] .ok { transform: rotate(180deg); }
+  .secici-liste { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); max-height: 320px; overflow-y: auto; background: var(--panel); border: 1px solid var(--cizgi); border-radius: 10px; box-shadow: 0 10px 30px rgba(16, 24, 40, .18); padding: 6px; }
+  .secici-grup { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--soluk); padding: 8px 8px 4px; }
+  .secici-satir { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 7px; background: none; color: var(--fg); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .secici-satir:hover, .secici-satir:focus-visible { background: var(--bg); outline: none; }
+  .secici-satir.secili { background: var(--vurgu-zemin); }
+  .secici-satir .ad { flex: 1; min-width: 0; }
+  .secici-satir small { color: var(--soluk); font-size: 12px; margin-left: 4px; }
+  .secici-satir .fiyat { color: var(--soluk); font-size: 13px; }
+  .kur-bilgi { font-size: 12px; color: var(--soluk); margin-top: 4px; min-height: 1em; }
   .alan .sabit { font-weight: 600; }
   .cevir-btn { display: block; margin: -6px auto; position: relative; z-index: 1; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--cizgi); background: var(--panel); color: var(--fg); font-size: 16px; cursor: pointer; box-shadow: var(--golge); transition: transform .2s; }
   .cevir-btn:hover { transform: rotate(180deg); }
@@ -228,6 +244,7 @@
           <input id="girdi" type="number" min="0" step="any" value="1000" inputmode="decimal">
           <span class="sabit" id="ustBirim">TL</span>
           <select id="ustSecim" aria-label="Birim" hidden></select>
+          <div class="secici" data-for="ustSecim" hidden></div>
         </div>
       </div>
       <button class="cevir-btn" id="yonBtn" type="button" aria-label="Çeviri yönünü değiştir" title="Yönü değiştir">⇅</button>
@@ -237,7 +254,9 @@
           <input id="cikti" type="text" readonly tabindex="-1" value="-">
           <span class="sabit" id="altBirim" hidden>TL</span>
           <select id="altSecim" aria-label="Birim"></select>
+          <div class="secici" data-for="altSecim"></div>
         </div>
+        <div class="kur-bilgi sayi" id="kurBilgi"></div>
       </div>
       <p class="not">TL'den çevirirken satış, TL'ye çevirirken alış fiyatı kullanılır.</p>
     </section>
@@ -490,17 +509,88 @@ function grafigiCiz() {
   });
 }
 
+const alfabetik = liste => liste.slice().sort((a, b) => a.ad.localeCompare(b.ad, "tr"));
+const CEVIRICI_GRUPLAR = [
+  ["Altın ve gümüş", alfabetik(VARLIKLAR.filter(v => v.tur !== "doviz"))],
+  ["Dövizler", alfabetik(VARLIKLAR.filter(v => v.tur === "doviz"))]
+];
+
 function ceviriciKur() {
-  const secenekler = ["USD", "EUR", "GBP", "gram_altin", "ceyrek_altin", "gumus", ...VARLIKLAR.filter(v => v.ek).map(v => v.kod)]
-    .map(k => `<option value="${k}">${bul(k).ad}</option>`).join("");
+  const secenekler = VARLIKLAR.map(v => `<option value="${v.kod}">${v.ad}</option>`).join("");
   $("ustSecim").innerHTML = secenekler;
   $("altSecim").innerHTML = secenekler;
+  $("ustSecim").value = $("altSecim").value = "USD";
+  document.querySelectorAll(".secici").forEach(seciciCiz);
 }
+
+// Tarayıcının düz açılır listesi yerine siteyle uyumlu birim seçici
+function seciciCiz(kutu) {
+  const sel = $(kutu.dataset.for);
+  const v = bul(sel.value);
+  kutu.innerHTML = `<button type="button" class="secici-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Birim seç: ${v.ad}">
+    <span class="ikon ${v.tur}">${v.ikon}</span><span>${v.alt === "24 ayar" || v.alt === "adet" || v.alt === "gram" ? v.ad : v.alt}</span>
+    <svg class="ok" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>`;
+  kutu.querySelector(".secici-btn").addEventListener("click", e => {
+    e.stopPropagation();
+    const acik = kutu.closest(".alan").querySelector(".secici-liste");
+    listeleriKapat();
+    if (!acik) listeAc(kutu);
+  });
+}
+
+function listeAc(kutu) {
+  const sel = $(kutu.dataset.for);
+  const btn = kutu.querySelector(".secici-btn");
+  const liste = document.createElement("div");
+  liste.className = "secici-liste";
+  liste.setAttribute("role", "listbox");
+  liste.innerHTML = CEVIRICI_GRUPLAR.map(([baslik, ogeler]) => `<div class="secici-grup">${baslik}</div>` + ogeler.map(v => {
+    const o = ozet(v.kod);
+    return `<button type="button" role="option" class="secici-satir${v.kod === sel.value ? " secili" : ""}" data-kod="${v.kod}" aria-selected="${v.kod === sel.value}">
+      <span class="ikon ${v.tur}">${v.ikon}</span>
+      <span class="ad">${v.ad}<small>${v.alt}</small></span>
+      <span class="fiyat sayi">${o ? tl(o.son.satis, basamak(o.son.satis)) : ""}</span>
+    </button>`;
+  }).join("")).join("");
+  kutu.closest(".alan").appendChild(liste);
+  btn.setAttribute("aria-expanded", "true");
+  const secili = liste.querySelector(".secili") || liste.querySelector(".secici-satir");
+  secili.scrollIntoView({ block: "nearest" });
+  secili.focus({ preventScroll: true });
+  liste.addEventListener("click", e => {
+    const satir = e.target.closest(".secici-satir");
+    if (!satir) return;
+    e.stopPropagation();
+    sel.value = satir.dataset.kod;
+    listeleriKapat();
+    seciciCiz(kutu);
+    kutu.querySelector(".secici-btn").focus();
+    cevir();
+  });
+  liste.addEventListener("keydown", e => {
+    const satirlar = [...liste.querySelectorAll(".secici-satir")];
+    const i = satirlar.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); (satirlar[i + 1] || satirlar[0]).focus(); }
+    if (e.key === "ArrowUp") { e.preventDefault(); (satirlar[i - 1] || satirlar[satirlar.length - 1]).focus(); }
+  });
+}
+
+function listeleriKapat() {
+  document.querySelectorAll(".secici-liste").forEach(l => l.remove());
+  document.querySelectorAll(".secici-btn").forEach(b => b.setAttribute("aria-expanded", "false"));
+}
+document.addEventListener("click", listeleriKapat);
+document.addEventListener("keydown", e => { if (e.key === "Escape") listeleriKapat(); });
 
 function cevir() {
   const tutar = parseFloat($("girdi").value);
   const kod = tlden ? $("altSecim").value : $("ustSecim").value;
   const o = ozet(kod);
+  const v = bul(kod);
+  $("kurBilgi").textContent = o
+    ? `1 ${v.alt === "24 ayar" || v.alt === "adet" || v.alt === "gram" ? v.ad : v.alt} = ${tl(tlden ? o.son.satis : (o.son.alis ?? o.son.satis), basamak(o.son.satis))} TL (${tlden ? "satış" : "alış"})`
+    : "";
   if (!o || isNaN(tutar)) { $("cikti").value = "-"; return; }
   if (tlden) {
     const sonuc = tutar / o.son.satis;
@@ -520,6 +610,8 @@ function yonDegistir() {
   $("altSecim").hidden = !tlden;
   $("ustSecim").value = kod;
   $("altSecim").value = kod;
+  listeleriKapat();
+  document.querySelectorAll(".secici").forEach(k => { k.hidden = $(k.dataset.for).hidden; seciciCiz(k); });
   $("girdi").value = tlden ? 1000 : 1;
   cevir();
 }
