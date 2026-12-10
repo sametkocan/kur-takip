@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kur Takip · Döviz ve Altın</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316181d'/%3E%3Ctext x='16' y='23' font-size='20' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23fff'%3E%E2%82%BA%3C/text%3E%3C/svg%3E">
 <style>
   :root {
     --bg: #f4f5f7;
@@ -120,12 +121,19 @@
   @media (max-width: 1100px) { .kartlar { grid-template-columns: repeat(3, 1fr); } }
   @media (max-width: 860px) { .alt-izgara { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 560px) {
-    .kartlar { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .kart { padding: 12px; }
+    .kartlar { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .kart { padding: 10px; }
+    .kart-ust { margin-bottom: 6px; gap: 6px; }
+    .ikon { width: 24px; height: 24px; font-size: 11px; }
+    .kart-ad { font-size: 13px; }
+    .kart-ad small { display: none; }
     .kart-fiyat { font-size: 17px; }
+    .rozet { margin-top: 2px; font-size: 11px; }
+    .kart-detay { margin-top: 6px; padding-top: 6px; font-size: 11px; gap: 0 6px; }
+    .kart-detay .satis { display: none; }
+    .tema-yazi { display: none; }
     .grafik-kutu { height: 260px; }
     .istatistik span { font-size: 13px; }
-    .guncelleme { display: none; }
   }
 </style>
 </head>
@@ -139,8 +147,8 @@
         <div class="guncelleme"><span class="nokta"></span><span id="guncelleme">Yükleniyor...</span></div>
       </div>
     </div>
-    <button class="anahtar" id="temaBtn" type="button" aria-label="Koyu temayı aç/kapat">
-      <span id="temaYazi">Koyu tema</span><span class="ray"></span>
+    <button class="anahtar" id="temaBtn" type="button" aria-label="Koyu tema" aria-pressed="false">
+      <span class="tema-yazi">Koyu tema</span><span class="ray"></span>
     </button>
   </header>
 
@@ -251,6 +259,7 @@ function ozet(kod) {
 
 function rozet(yuzde) {
   if (yuzde == null) return '<span class="rozet">-</span>';
+  if (Math.abs(yuzde) < 0.005) return '<span class="rozet">%0,00</span>';
   const sinif = yuzde > 0 ? "artis" : yuzde < 0 ? "dusus" : "";
   const ok = yuzde > 0 ? "▲ " : yuzde < 0 ? "▼ " : "";
   return `<span class="rozet ${sinif}">${ok}%${tl(Math.abs(yuzde))}</span>`;
@@ -270,7 +279,7 @@ function kartlariCiz() {
       ${o ? rozet(o.yuzde) : '<span class="rozet">veri bekleniyor</span>'}
       <dl class="kart-detay sayi">
         <dt>Alış</dt><dd>${o ? tl(o.son.alis, b) : "-"}</dd>
-        <dt>Satış</dt><dd>${o ? tl(o.son.satis, b) : "-"}</dd>
+        <dt class="satis">Satış</dt><dd class="satis">${o ? tl(o.son.satis, b) : "-"}</dd>
         <dt>Makas</dt><dd>${tl(makas, b)}</dd>
       </dl>
     </button>`;
@@ -341,10 +350,12 @@ function grafigiCiz() {
     data: { datasets: [{
       data: noktalar, borderColor: renk, backgroundColor: dolgu, fill: true, borderWidth: 2,
       pointRadius: veri.length > 30 ? 0 : 3, pointBackgroundColor: renk,
-      pointHoverRadius: 5, pointHoverBorderColor: panel, pointHoverBorderWidth: 2, tension: 0.3, cubicInterpolationMode: "monotone"
+      pointHoverRadius: 5, pointHoverBorderColor: panel, pointHoverBorderWidth: 2, clip: false,
+      tension: veri.length < 12 ? 0 : 0.3, cubicInterpolationMode: veri.length < 12 ? "default" : "monotone"
     }]},
     options: {
       responsive: true, maintainAspectRatio: false,
+      layout: { padding: { left: 6, top: 6, right: 2 } },
       animation: { duration: 400 },
       interaction: { mode: "index", intersect: false },
       plugins: {
@@ -355,7 +366,7 @@ function grafigiCiz() {
         } }
       },
       scales: {
-        x: { type: "linear", min: noktalar[0].x, max: noktalar[noktalar.length - 1].x, ticks: { color: soluk, maxTicksLimit: 6, maxRotation: 0, callback: eksenYaz }, grid: { display: false }, border: { color: cizgi } },
+        x: { type: "linear", min: noktalar[0].x, max: noktalar[noktalar.length - 1].x, ticks: { color: soluk, maxTicksLimit: innerWidth < 600 ? 3 : 6, maxRotation: 0, autoSkipPadding: 16, callback: eksenYaz }, grid: { display: false }, border: { color: cizgi } },
         y: { position: "right", ticks: { color: soluk, callback: d => tl(d, b) }, grid: { color: cizgi }, border: { display: false } }
       }
     }
@@ -398,7 +409,7 @@ function yonDegistir() {
 
 function temaAyarla(tema) {
   document.documentElement.dataset.tema = tema;
-  $("temaYazi").textContent = tema === "koyu" ? "Koyu tema" : "Açık tema";
+  $("temaBtn").setAttribute("aria-pressed", tema === "koyu");
   try { localStorage.setItem("tema", tema); } catch (e) {}
 }
 
@@ -425,10 +436,17 @@ ceviriciKur();
 
 const jsonAl = ad => fetch(ad + "?t=" + Date.now(), { cache: "no-store" }).then(r => r.json());
 
-Promise.all([jsonAl("veriler.json"), jsonAl("gecmis.json").catch(() => null)])
+let sonZaman = null;
+
+function veriYukle() {
+  return Promise.all([jsonAl("veriler.json"), jsonAl("gecmis.json").catch(() => null)])
   .then(([veri, gecmis]) => {
+    const yeni = (Array.isArray(veri) ? veri : []).sort((a, b) => a.zaman < b.zaman ? -1 : 1);
+    const yeniZaman = yeni.length ? yeni[yeni.length - 1].zaman : "";
+    if (yeniZaman === sonZaman) return;  // değişiklik yok
+    sonZaman = yeniZaman;
     gunluk = gecmis && Array.isArray(gecmis.kayitlar) ? gecmis.kayitlar : [];
-    kayitlar = (Array.isArray(veri) ? veri : []).sort((a, b) => a.zaman < b.zaman ? -1 : 1);
+    kayitlar = yeni;
     $("guncelleme").textContent = kayitlar.length
       ? "Son güncelleme: " + tarihYaz(kayitlar[kayitlar.length - 1].zaman)
       : "Henüz veri yok, ilk güncelleme birkaç dakika içinde gelir.";
@@ -436,7 +454,13 @@ Promise.all([jsonAl("veriler.json"), jsonAl("gecmis.json").catch(() => null)])
     grafigiCiz();
     cevir();
   })
-  .catch(() => { $("guncelleme").textContent = "Veriler yüklenemedi. Sayfayı yenilemeyi deneyin."; });
+  .catch(() => { if (!kayitlar.length) $("guncelleme").textContent = "Veriler yüklenemedi. Sayfayı yenilemeyi deneyin."; });
+}
+
+veriYukle();
+// Sayfa açık kaldıkça 5 dakikada bir yeni veri var mı bakar
+setInterval(() => { if (!document.hidden) veriYukle(); }, 5 * 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) veriYukle(); });
 </script>
 </body>
 </html>
