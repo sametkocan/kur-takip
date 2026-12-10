@@ -5,6 +5,7 @@ Yedek kaynak:    TCMB gösterge kurları (https://www.tcmb.gov.tr) - sadece döv
 """
 import json
 import sys
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -18,7 +19,10 @@ TRUNCGIL_URL = "https://finans.truncgil.com/v4/today.json"
 TCMB_URL = "https://www.tcmb.gov.tr/kurlar/today.xml"
 # Geçmiş gün arşivi: kurlar/YYYYAA/GGAAYYYY.xml (hafta sonu ve tatillerde dosya yoktur)
 TCMB_ARSIV_URL = "https://www.tcmb.gov.tr/kurlar/{yil}{ay:02d}/{gun:02d}{ay:02d}{yil}.xml"
-GECMIS_GUN = 7
+GECMIS_DOSYA = Path(__file__).with_name("gecmis.json")
+GECMIS_GUN = 365          # tek seferlik doldurulacak gün sayısı
+GECMIS_MAKS = 800         # gecmis.json en fazla bu kadar iş günü tutar (~3 yıl)
+ISTEK_ARASI = 1.5         # TCMB'yi yormamak için istekler arası bekleme (saniye)
 
 # veriler.json içindeki anahtar -> Trunçgil anahtarı
 VARLIKLAR = {
@@ -85,32 +89,60 @@ def tcmb_cek(url=TCMB_URL):
     return fiyatlar
 
 
-def gecmis_doldur(veriler, simdi):
-    """Az kayıt varsa son günlerin TCMB kapanış kurlarını ekler.
+def gecmis_oku():
+    try:
+        veri = json.loads(GECMIS_DOSYA.read_text(encoding="utf-8"))
+        if isinstance(veri, dict) and isinstance(veri.get("kayitlar"), list):
+            return veri
+    except (FileNotFoundError, json.JSONDecodeError):
+        pass
+    return {"doldurma_tamam": False, "kayitlar": []}
 
-    Altın ve gümüş için ücretsiz ve yasal bir geçmiş kaynak olmadığından
-    onlara uydurma değer eklenmez; grafikleri gerçek veri geldikçe dolar.
+
+def gecmis_guncelle(simdi):
+    """gecmis.json: TCMB'nin günlük gösterge kurları (sadece döviz).
+
+    İlk seferde son GECMIS_GUN günü arşivden yavaşça tek tek çeker. Sonra her
+    iş günü 15:30'dan sonra o günün kurunu bir kez ekler. Böylece TCMB'ye
+    saatte en fazla bir istek gider.
     """
-    if len(veriler) >= 2:
-        return veriler
-    mevcut = {k.get("zaman", "")[:10] for k in veriler}
-    eklenen = []
-    for once in range(GECMIS_GUN, 0, -1):
-        gun = (simdi - timedelta(days=once)).date()
-        if gun.weekday() >= 5 or gun.isoformat() in mevcut:
-            continue
-        url = TCMB_ARSIV_URL.format(yil=gun.year, ay=gun.month, gun=gun.day)
+    gecmis = gecmis_oku()
+    kayitlar = {k["tarih"]: k for k in gecmis["kayitlar"] if "tarih" in k}
+    bugun = simdi.date()
+    istenen = []
+
+    if not gecmis.get("doldurma_tamam"):
+        for once in range(GECMIS_GUN, 0, -1):
+            gun = bugun - timedelta(days=once)
+            if gun.weekday() < 5 and gun.isoformat() not in kayitlar:
+                istenen.append(gun)
+    if (bugun.weekday() < 5 and bugun.isoformat() not in kayitlar
+            and (simdi.hour, simdi.minute) >= (15, 45)):
+        istenen.append(bugun)
+    if not istenen:
+        return
+
+    basarili = 0
+    for i, gun in enumerate(istenen):
+        if i:
+            time.sleep(ISTEK_ARASI)
+        url = TCMB_URL if gun == bugun else TCMB_ARSIV_URL.format(yil=gun.year, ay=gun.month, gun=gun.day)
         try:
             fiyatlar = tcmb_cek(url)
-        except Exception as hata:
-            print(f"{gun} için TCMB arşivi alınamadı ({hata}), atlanıyor.")
-            continue
-        # TCMB kurları her iş günü 15:30'da açıklanır
-        zaman = datetime(gun.year, gun.month, gun.day, 15, 30, tzinfo=TR_SAATI)
-        eklenen.append({"zaman": zaman.isoformat(), "kaynak": "tcmb", "fiyatlar": fiyatlar})
-    if eklenen:
-        print(f"Geçmiş {len(eklenen)} iş gününün TCMB kurları eklendi.")
-    return sorted(veriler + eklenen, key=lambda k: k.get("zaman", ""))
+        except Exception:
+            continue  # hafta içi tatiller vb. (dosya yok)
+        kayitlar[gun.isoformat()] = {"tarih": gun.isoformat(), "fiyatlar": fiyatlar}
+        basarili += 1
+
+    if not gecmis.get("doldurma_tamam") and len(istenen) > 1:
+        # Ağ sorunu olduysa bir sonraki çalışmada eksikleri tekrar dener
+        gecmis["doldurma_tamam"] = basarili >= len(istenen) * 0.8
+        print(f"TCMB geçmişi: {len(istenen)} günden {basarili} tanesi alındı.")
+    gecmis["kayitlar"] = sorted(kayitlar.values(), key=lambda k: k["tarih"])[-GECMIS_MAKS:]
+    GECMIS_DOSYA.write_text(
+        json.dumps(gecmis, ensure_ascii=False, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
 
 
 def oku():
@@ -136,17 +168,13 @@ def main():
 
     simdi = datetime.now(TR_SAATI)
     veriler = oku()
-    eski_sayi = len(veriler)
-    veriler = gecmis_doldur(veriler, simdi)
-    gecmis_eklendi = len(veriler) != eski_sayi
+    gecmis_guncelle(simdi)
 
     if veriler and veriler[-1].get("fiyatlar") == fiyatlar:
         print("Fiyatlar son kayıtla aynı, yeni kayıt eklenmedi.")
-        if not gecmis_eklendi:
-            return 0
-    else:
-        zaman = simdi.strftime("%Y-%m-%dT%H:%M:%S+03:00")
-        veriler.append({"zaman": zaman, "kaynak": kaynak, "fiyatlar": fiyatlar})
+        return 0
+    zaman = simdi.strftime("%Y-%m-%dT%H:%M:%S+03:00")
+    veriler.append({"zaman": zaman, "kaynak": kaynak, "fiyatlar": fiyatlar})
     veriler = veriler[-MAKS_KAYIT:]
 
     DOSYA.write_text(

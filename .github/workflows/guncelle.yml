@@ -15,6 +15,7 @@ concurrency:
 jobs:
   guncelle:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -27,13 +28,14 @@ jobs:
 
       - name: Değiştiyse kaydet
         run: |
-          if git diff --quiet -- veriler.json; then
+          if git add -N gecmis.json 2>/dev/null; git diff --quiet -- veriler.json gecmis.json; then
             echo "Değişiklik yok."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add veriler.json
+          if [ -f gecmis.json ]; then git add gecmis.json; fi
           git commit -m "Kurlar güncellendi: $(TZ=Europe/Istanbul date '+%Y-%m-%d %H:%M')"
           git pull --rebase
           git push

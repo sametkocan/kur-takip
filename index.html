@@ -156,6 +156,8 @@
         <div class="filtreler" id="filtreler">
           <button type="button" data-donem="24">24S</button>
           <button type="button" data-donem="168" class="secili">7G</button>
+          <button type="button" data-donem="720">1A</button>
+          <button type="button" data-donem="8760">1Y</button>
           <button type="button" data-donem="0">Tümü</button>
         </div>
       </div>
@@ -210,6 +212,7 @@ const VARLIKLAR = [
 const KAYNAKLAR = { truncgil: "Trunçgil Finans", tcmb: "TCMB" };
 
 let kayitlar = [];
+let gunluk = [];  // gecmis.json: TCMB günlük kapanışları (sadece döviz)
 let grafik = null;
 let secili = "gram_altin";
 let seciliDonem = 168;
@@ -225,9 +228,16 @@ const tarihYaz = s => new Date(s).toLocaleString("tr-TR", {
 const bul = kod => VARLIKLAR.find(v => v.kod === kod);
 
 function seri(kod) {
-  return kayitlar
+  const saatlik = kayitlar
     .filter(k => k.fiyatlar && k.fiyatlar[kod] && k.fiyatlar[kod].satis != null)
     .map(k => ({ zaman: new Date(k.zaman), kaynak: k.kaynak, ...k.fiyatlar[kod] }));
+  // Saatlik kayıtlardan önceki dönem için günlük TCMB geçmişini başa ekle
+  const ilk = saatlik.length ? saatlik[0].zaman.getTime() : Infinity;
+  const eski = gunluk
+    .filter(k => k.fiyatlar && k.fiyatlar[kod] && k.fiyatlar[kod].satis != null)
+    .map(k => ({ zaman: new Date(k.tarih + "T15:30:00+03:00"), kaynak: "tcmb", ...k.fiyatlar[kod] }))
+    .filter(n => n.zaman.getTime() < ilk);
+  return eski.concat(saatlik);
 }
 
 function ozet(kod) {
@@ -303,7 +313,7 @@ function grafigiCiz() {
 
   const notlar = [`Son güncelleme: ${tarihYaz(o.son.zaman)} (${KAYNAKLAR[o.son.kaynak] || o.son.kaynak})`];
   if (veri.some(n => n.kaynak === "tcmb")) notlar.push("Geçmiş günler TCMB gösterge kurlarıdır, piyasa fiyatından biraz farklı olabilir.");
-  if (v.tur !== "doviz" && o.seri.length < 24) notlar.push("Altın ve gümüş grafiği her saat gelen gerçek veriyle doluyor.");
+  if (v.tur !== "doviz" && seciliDonem !== 24 && veri[0].zaman.getTime() > sinir + 36e5 * 12) notlar.push("Altın ve gümüş için geçmiş veri yok, grafik her saat gelen gerçek veriyle doluyor.");
   $("gNot").textContent = notlar.join(" · ");
 
   if (typeof Chart === "undefined") { $("gNot").textContent += " · Grafik yüklenemedi."; return; }
@@ -319,6 +329,10 @@ function grafigiCiz() {
   const zamanYaz = ms => new Date(ms).toLocaleString("tr-TR", {
     day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul"
   });
+  const uzun = veri.length > 1 && veri[veri.length - 1].zaman - veri[0].zaman > 20 * 864e5;
+  const eksenYaz = ms => uzun
+    ? new Date(ms).toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "2-digit", timeZone: "Europe/Istanbul" })
+    : zamanYaz(ms);
   const noktalar = veri.map(n => ({ x: n.zaman.getTime(), y: n.satis }));
 
   if (grafik) grafik.destroy();
@@ -341,7 +355,7 @@ function grafigiCiz() {
         } }
       },
       scales: {
-        x: { type: "linear", min: noktalar[0].x, max: noktalar[noktalar.length - 1].x, ticks: { color: soluk, maxTicksLimit: 6, maxRotation: 0, callback: zamanYaz }, grid: { display: false }, border: { color: cizgi } },
+        x: { type: "linear", min: noktalar[0].x, max: noktalar[noktalar.length - 1].x, ticks: { color: soluk, maxTicksLimit: 6, maxRotation: 0, callback: eksenYaz }, grid: { display: false }, border: { color: cizgi } },
         y: { position: "right", ticks: { color: soluk, callback: d => tl(d, b) }, grid: { color: cizgi }, border: { display: false } }
       }
     }
@@ -409,9 +423,11 @@ try { kayitliTema = localStorage.getItem("tema"); } catch (e) {}
 temaAyarla(kayitliTema || (matchMedia("(prefers-color-scheme: dark)").matches ? "koyu" : "acik"));
 ceviriciKur();
 
-fetch("veriler.json?t=" + Date.now(), { cache: "no-store" })
-  .then(r => r.json())
-  .then(veri => {
+const jsonAl = ad => fetch(ad + "?t=" + Date.now(), { cache: "no-store" }).then(r => r.json());
+
+Promise.all([jsonAl("veriler.json"), jsonAl("gecmis.json").catch(() => null)])
+  .then(([veri, gecmis]) => {
+    gunluk = gecmis && Array.isArray(gecmis.kayitlar) ? gecmis.kayitlar : [];
     kayitlar = (Array.isArray(veri) ? veri : []).sort((a, b) => a.zaman < b.zaman ? -1 : 1);
     $("guncelleme").textContent = kayitlar.length
       ? "Son güncelleme: " + tarihYaz(kayitlar[kayitlar.length - 1].zaman)

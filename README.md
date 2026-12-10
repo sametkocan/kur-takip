@@ -15,6 +15,6 @@ Gram altın, çeyrek altın, gümüş, dolar, euro ve sterlin fiyatlarını saat
 ## Veri kaynakları
 
 - [Trunçgil Finans](https://finans.truncgil.com) (ücretsiz, anahtarsız API)
-- [T.C. Merkez Bankası](https://www.tcmb.gov.tr) gösterge kurları: döviz için yedek kaynak, ayrıca ilk kurulumda son 7 günün geçmiş kurları buradan doldurulur. Altın/gümüş için geçmiş uydurulmaz, grafikleri gerçek veriyle dolar. TCMB kullanım şartlarına göre bilgiler kaynak gösterilerek yayımlanabilir, ticari kullanım yazılı izne tabidir.
+- [T.C. Merkez Bankası](https://www.tcmb.gov.tr) gösterge kurları: döviz için yedek kaynak, ayrıca ilk çalışmada son 1 yılın günlük kurları arşivden tek seferlik ve yavaşça çekilip gecmis.json dosyasına yazılır, sonra her iş günü bir kez eklenir. Altın/gümüş için geçmiş uydurulmaz, grafikleri gerçek veriyle dolar. TCMB kullanım şartlarına göre bilgiler kaynak gösterilerek yayımlanabilir, ticari kullanım yazılı izne tabidir.
 
 Kâr amacı gütmeyen kişisel bir projedir. Veriler bilgilendirme amaçlıdır, yatırım tavsiyesi değildir.
