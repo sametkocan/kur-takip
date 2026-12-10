@@ -64,16 +64,22 @@
   .guncelleme { font-size: 12px; color: var(--soluk); display: flex; align-items: center; gap: 6px; }
   .nokta { width: 7px; height: 7px; border-radius: 50%; background: var(--artis); }
 
-  .anahtar { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soluk); cursor: pointer; user-select: none; background: none; border: 0; padding: 0; font-family: inherit; }
-  .anahtar .ray { width: 38px; height: 22px; border-radius: 11px; background: var(--cizgi); position: relative; transition: background .2s; }
-  .anahtar .ray::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .2s; }
-  [data-tema="koyu"] .anahtar .ray { background: var(--vurgu); }
-  [data-tema="koyu"] .anahtar .ray::after { transform: translateX(16px); }
-  .tema-ikon { opacity: .4; transition: opacity .2s, color .2s; }
-  .tema-ikon.gunes { color: #e0a100; opacity: 1; }
-  [data-tema="koyu"] .tema-ikon.gunes { color: var(--soluk); opacity: .4; }
-  [data-tema="koyu"] .tema-ikon.ay { color: var(--vurgu); opacity: 1; }
 
+  .anahtar { position: relative; width: 84px; height: 34px; border-radius: 17px; border: 1px solid var(--cizgi); background: #e9ebef; cursor: pointer; padding: 0; font-family: inherit; box-shadow: inset 0 1px 2px rgba(16,24,40,.08); transition: background .25s, border-color .25s; flex: none; }
+  .anahtar:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
+  .tema-yazi { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--soluk); left: 13px; transition: left .25s; }
+  .tema-yazi .y-koyu { display: none; }
+  .topuz { position: absolute; top: 2px; left: 52px; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(16,24,40,.25); display: grid; place-items: center; transition: left .25s, background .25s; }
+  .topuz svg { grid-area: 1 / 1; transition: opacity .2s, transform .25s; }
+  .ikon-gunes { color: #e0a100; }
+  .ikon-ay { color: #1f2a3a; opacity: 0; transform: rotate(-40deg); }
+  [data-tema="koyu"] .anahtar { background: #232a34; border-color: #303844; box-shadow: inset 0 1px 2px rgba(0,0,0,.4); }
+  [data-tema="koyu"] .topuz { left: 2px; background: #e6edf3; }
+  [data-tema="koyu"] .ikon-gunes { opacity: 0; transform: rotate(40deg); }
+  [data-tema="koyu"] .ikon-ay { opacity: 1; transform: none; }
+  [data-tema="koyu"] .tema-yazi { left: 40px; }
+  [data-tema="koyu"] .tema-yazi .y-acik { display: none; }
+  [data-tema="koyu"] .tema-yazi .y-koyu { display: inline; }
   .panel { background: var(--panel); border: 1px solid var(--cizgi); border-radius: 10px; box-shadow: var(--golge); }
 
   .kartlar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
@@ -162,7 +168,6 @@
     .rozet { margin-top: 2px; font-size: 11px; }
     .kart-detay { margin-top: 6px; padding-top: 6px; font-size: 11px; gap: 0 6px; }
     .kart-detay .satis { display: none; }
-    .tema-yazi { display: none; }
     .grafik-kutu { height: 260px; }
     .istatistik span { font-size: 13px; }
   }
@@ -179,10 +184,11 @@
       </div>
     </div>
     <button class="anahtar" id="temaBtn" type="button" aria-label="Koyu tema" aria-pressed="false" title="Açık / koyu tema">
-      <span class="tema-yazi">Tema</span>
-      <svg class="tema-ikon gunes" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg>
-      <span class="ray"></span>
-      <svg class="tema-ikon ay" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>
+      <span class="tema-yazi" aria-hidden="true"><span class="y-acik">Açık</span><span class="y-koyu">Koyu</span></span>
+      <span class="topuz" aria-hidden="true">
+        <svg class="ikon-gunes" viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.2v2.3M12 19.5v2.3M2.2 12h2.3M19.5 12h2.3M5.1 5.1l1.6 1.6M17.3 17.3l1.6 1.6M5.1 18.9l1.6-1.6M17.3 6.7l1.6-1.6"/></g></svg>
+        <svg class="ikon-ay" viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>
+      </span>
     </button>
   </header>
   <div class="uyari" id="uyari" hidden></div>
