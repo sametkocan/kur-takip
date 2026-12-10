@@ -8,3 +8,7 @@ CREATE TABLE IF NOT EXISTS gunluk (
   tarih TEXT PRIMARY KEY,      -- 2026-12-10
   fiyatlar TEXT NOT NULL       -- TCMB döviz kapanışları
 );
+CREATE TABLE IF NOT EXISTS durum (
+  anahtar TEXT PRIMARY KEY,
+  deger TEXT NOT NULL
+);

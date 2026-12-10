@@ -128,11 +128,18 @@ async function zamanli(olay, env) {
   const ts = Math.floor(olay.scheduledTime / 1000);
   const dk = Math.floor(ts / 60) % 60;
   const saat = Math.floor(((ts + TR) % GUN) / 3600);
+  let sonuc;
   try {
-    console.log("fiyat:", await fiyatKaydet(env, ts));
+    sonuc = await fiyatKaydet(env, ts);
   } catch (h) {
-    console.log("fiyat hatası:", h.message);
+    sonuc = "hata: " + h.message;
   }
+  console.log("fiyat:", sonuc);
+  // Son çalışmanın durumu /durum adresinden görülebilir
+  try {
+    await env.DB.prepare("INSERT OR REPLACE INTO durum (anahtar, deger) VALUES ('son_calisma', ?)")
+      .bind(trZaman(ts) + " " + sonuc).run();
+  } catch (h) { console.log("durum hatası:", h.message); }
   if (dk === 0) {
     try { await seyrelt(env, ts); } catch (h) { console.log("seyreltme hatası:", h.message); }
   }
@@ -154,6 +161,12 @@ function kayitJson(r) {
 async function istek(req, env, ctx) {
   const url = new URL(req.url);
   if (req.method === "OPTIONS") return new Response(null, { headers: BASLIK });
+  if (url.pathname === "/durum") {
+    const r = await env.DB.prepare("SELECT deger FROM durum WHERE anahtar = 'son_calisma'").first();
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM kayit").first();
+    return new Response(JSON.stringify({ son_calisma: r ? r.deger : null, kayit_sayisi: n.n }),
+      { headers: { ...BASLIK, "Cache-Control": "no-store" } });
+  }
   if (url.pathname === "/son") {
     const r = await env.DB.prepare("SELECT zaman, kaynak, fiyatlar FROM kayit ORDER BY ts DESC LIMIT 1").first();
     return new Response(r ? kayitJson(r) : "null", { headers: { ...BASLIK, "Cache-Control": "public, max-age=30" } });
