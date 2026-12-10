@@ -95,8 +95,8 @@ async function tcmbCek(env) {
 
 async function fiyatKaydet(env, ts) {
   const fiyatlar = JSON.stringify(await truncgilCek(env));
-  const son = await env.DB.prepare("SELECT fiyatlar FROM kayit ORDER BY ts DESC LIMIT 1").first();
-  if (son && son.fiyatlar === fiyatlar) return "değişiklik yok";
+  // Fiyat aynı kalsa da kaydedilir; böylece "son güncelleme" saati hep güncel olur
+  // (eski kayıtlar saatlik seyreltmede zaten silinir).
   await env.DB.prepare("INSERT OR REPLACE INTO kayit (ts, zaman, kaynak, fiyatlar) VALUES (?, ?, 'truncgil', ?)")
     .bind(ts, trZaman(ts), fiyatlar).run();
   return "kaydedildi";
