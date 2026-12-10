@@ -3,155 +3,227 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kur Takip</title>
+<title>Kur Takip · Döviz ve Altın</title>
 <style>
   :root {
-    --bg: #fbfaf7;
-    --fg: #222;
-    --soluk: #6b6b6b;
-    --cizgi: #e2e0da;
-    --satir: #f2f0ea;
-    --vurgu: #1d4ed8;
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --fg: #16181d;
+    --soluk: #6b7280;
+    --cizgi: #e3e5ea;
+    --vurgu: #2563eb;
+    --vurgu-zemin: rgba(37, 99, 235, .08);
     --artis: #15803d;
-    --dusus: #b91c1c;
+    --artis-zemin: rgba(21, 128, 61, .1);
+    --dusus: #c62828;
+    --dusus-zemin: rgba(198, 40, 40, .1);
+    --golge: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
+    --golge-hover: 0 4px 12px rgba(16, 24, 40, .1);
   }
   [data-tema="koyu"] {
-    --bg: #17181a;
-    --fg: #e6e6e3;
-    --soluk: #9a9a96;
-    --cizgi: #2e3033;
-    --satir: #1f2123;
-    --vurgu: #7aa2f7;
-    --artis: #4ade80;
-    --dusus: #f87171;
+    --bg: #0e1116;
+    --panel: #161b22;
+    --fg: #e6edf3;
+    --soluk: #8b949e;
+    --cizgi: #262c36;
+    --vurgu: #58a6ff;
+    --vurgu-zemin: rgba(88, 166, 255, .1);
+    --artis: #3fb950;
+    --artis-zemin: rgba(63, 185, 80, .14);
+    --dusus: #f85149;
+    --dusus-zemin: rgba(248, 81, 73, .14);
+    --golge: 0 1px 2px rgba(0, 0, 0, .4);
+    --golge-hover: 0 4px 14px rgba(0, 0, 0, .5);
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--fg);
-    font: 16px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    transition: background .2s, color .2s;
   }
-  .sayfa { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; }
-  header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--fg); padding-bottom: 8px; margin-bottom: 4px; }
-  header h1 { font-size: 22px; margin: 0; }
-  header a { color: inherit; text-decoration: none; }
-  .tema-btn { background: none; border: 1px solid var(--cizgi); color: var(--soluk); font: inherit; font-size: 13px; padding: 2px 8px; cursor: pointer; border-radius: 3px; }
-  .guncelleme { color: var(--soluk); font-size: 13px; margin: 0 0 20px; }
-  h2 { font-size: 17px; margin: 28px 0 8px; }
-
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 10px 8px; text-align: right; border-bottom: 1px solid var(--cizgi); white-space: nowrap; }
-  th:first-child, td:first-child { text-align: left; }
-  th { font-size: 13px; font-weight: normal; color: var(--soluk); }
-  tbody tr { cursor: pointer; }
-  tbody tr:hover { background: var(--satir); }
-  td.ad span { display: block; font-size: 12px; color: var(--soluk); }
   .sayi { font-variant-numeric: tabular-nums; }
-  .artis { color: var(--artis); }
-  .dusus { color: var(--dusus); }
-  .not { font-size: 13px; color: var(--soluk); margin-top: 6px; }
+  .sayfa { max-width: 1180px; margin: 0 auto; padding: 20px 18px 36px; }
 
-  .cevirici { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .cevirici input, .cevirici select { font: inherit; padding: 6px 8px; border: 1px solid var(--cizgi); background: var(--bg); color: var(--fg); border-radius: 3px; }
-  .cevirici input { width: 140px; }
-  .sonuc { font-size: 18px; margin-top: 10px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .marka { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 32px; height: 32px; border-radius: 8px; background: var(--fg); color: var(--bg); display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+  header h1 { font-size: 18px; margin: 0; }
+  .guncelleme { font-size: 12px; color: var(--soluk); display: flex; align-items: center; gap: 6px; }
+  .nokta { width: 7px; height: 7px; border-radius: 50%; background: var(--artis); }
 
-  .geri { color: var(--vurgu); text-decoration: none; font-size: 14px; display: inline-block; margin: 8px 0 12px; }
-  .detay-baslik { font-size: 24px; margin: 0; }
-  .detay-fiyat { font-size: 32px; margin: 4px 0 0; }
-  .bilgi { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; border-top: 1px solid var(--cizgi); margin-top: 16px; }
-  .bilgi div { padding: 10px 0; border-bottom: 1px solid var(--cizgi); }
-  .bilgi b { display: block; font-weight: normal; font-size: 13px; color: var(--soluk); }
-  .filtreler { margin: 24px 0 8px; display: flex; gap: 4px; flex-wrap: wrap; }
-  .filtreler button { font: inherit; font-size: 14px; background: none; border: 1px solid var(--cizgi); color: var(--fg); padding: 4px 10px; cursor: pointer; border-radius: 3px; }
-  .filtreler button.secili { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-  .grafik-kutu { position: relative; height: 300px; }
-  .aralik { font-size: 14px; color: var(--soluk); margin-top: 8px; }
+  .anahtar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soluk); cursor: pointer; user-select: none; background: none; border: 0; padding: 0; font-family: inherit; }
+  .anahtar .ray { width: 38px; height: 22px; border-radius: 11px; background: var(--cizgi); position: relative; transition: background .2s; }
+  .anahtar .ray::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .2s; }
+  [data-tema="koyu"] .anahtar .ray { background: var(--vurgu); }
+  [data-tema="koyu"] .anahtar .ray::after { transform: translateX(16px); }
 
-  footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--cizgi); font-size: 13px; color: var(--soluk); }
+  .panel { background: var(--panel); border: 1px solid var(--cizgi); border-radius: 10px; box-shadow: var(--golge); }
+
+  .kartlar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+  .kart { padding: 14px; cursor: pointer; text-align: left; font: inherit; color: inherit; transition: box-shadow .15s, border-color .15s, transform .15s; }
+  .kart:hover { box-shadow: var(--golge-hover); transform: translateY(-1px); }
+  .kart.secili { border-color: var(--vurgu); box-shadow: 0 0 0 1px var(--vurgu), var(--golge-hover); }
+  .kart-ust { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .ikon { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+  .ikon.altin { background: #f6e7b0; color: #7a5a00; }
+  .ikon.gumus { background: #e3e6ea; color: #4b5563; }
+  .ikon.doviz { background: var(--vurgu-zemin); color: var(--vurgu); }
+  .kart-ad { font-weight: 600; font-size: 14px; line-height: 1.2; }
+  .kart-ad small { display: block; font-weight: normal; font-size: 11px; color: var(--soluk); }
+  .kart-fiyat { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+  .rozet { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--cizgi); color: var(--soluk); margin-top: 4px; }
+  .rozet.artis { background: var(--artis-zemin); color: var(--artis); }
+  .rozet.dusus { background: var(--dusus-zemin); color: var(--dusus); }
+  .kart-detay { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--cizgi); font-size: 12px; }
+  .kart-detay dt { color: var(--soluk); }
+  .kart-detay dd { margin: 0; text-align: right; }
+
+  .alt-izgara { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+  .alt-izgara > *, .kart { min-width: 0; }
+  .grafik-panel { padding: 18px; }
+  .grafik-ust { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .grafik-baslik { margin: 0; font-size: 13px; color: var(--soluk); font-weight: normal; }
+  .grafik-fiyat { font-size: 26px; font-weight: 600; margin-top: 2px; }
+  .grafik-fiyat .rozet { font-size: 13px; vertical-align: middle; margin: 0 0 0 6px; }
+  .filtreler { display: inline-flex; background: var(--bg); border: 1px solid var(--cizgi); border-radius: 8px; padding: 3px; }
+  .filtreler button { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: none; color: var(--soluk); padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+  .filtreler button.secili { background: var(--panel); color: var(--fg); box-shadow: var(--golge); }
+  .istatistik { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0; }
+  .istatistik div { background: var(--bg); border: 1px solid var(--cizgi); border-radius: 8px; padding: 8px 12px; }
+  .istatistik b { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--soluk); }
+  .istatistik span { font-size: 15px; font-weight: 600; }
+  .grafik-kutu { position: relative; height: 340px; transition: opacity .2s; }
+  .grafik-kutu.soluyor { opacity: .15; }
+  .grafik-not { font-size: 12px; color: var(--soluk); margin: 10px 0 0; min-height: 1em; }
+
+  .cevirici { padding: 18px; }
+  .cevirici h2 { font-size: 15px; margin: 0 0 14px; }
+  .alan { border: 1px solid var(--cizgi); border-radius: 8px; padding: 10px 12px; background: var(--bg); }
+  .alan label { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--soluk); margin-bottom: 4px; }
+  .alan-ic { display: flex; gap: 8px; align-items: center; }
+  .alan input, .alan select { font: inherit; color: var(--fg); background: transparent; border: 0; outline: none; }
+  .alan input { flex: 1; min-width: 0; width: 100%; font-size: 20px; font-weight: 600; }
+  .alan select { font-weight: 600; cursor: pointer; }
+  .alan select option { background: var(--panel); }
+  .alan .sabit { font-weight: 600; }
+  .cevir-btn { display: block; margin: -6px auto; position: relative; z-index: 1; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--cizgi); background: var(--panel); color: var(--fg); font-size: 16px; cursor: pointer; box-shadow: var(--golge); transition: transform .2s; }
+  .cevir-btn:hover { transform: rotate(180deg); }
+  .cevirici .not { font-size: 12px; color: var(--soluk); margin: 12px 0 0; }
+
+  footer { margin-top: 24px; font-size: 12px; color: var(--soluk); }
+  footer p { margin: 4px 0; }
   footer a { color: inherit; }
   [hidden] { display: none !important; }
 
-  @media (max-width: 520px) {
-    th, td { padding: 9px 4px; font-size: 15px; }
-    .gizle-mobil { display: none; }
+  @media (max-width: 1100px) { .kartlar { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 860px) { .alt-izgara { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 560px) {
+    .kartlar { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .kart { padding: 12px; }
+    .kart-fiyat { font-size: 17px; }
+    .grafik-kutu { height: 260px; }
+    .istatistik span { font-size: 13px; }
+    .guncelleme { display: none; }
   }
 </style>
 </head>
 <body>
 <div class="sayfa">
   <header>
-    <h1><a href="#">Kur Takip</a></h1>
-    <button class="tema-btn" id="temaBtn" type="button">Koyu tema</button>
+    <div class="marka">
+      <div class="logo">₺</div>
+      <div>
+        <h1>Kur Takip</h1>
+        <div class="guncelleme"><span class="nokta"></span><span id="guncelleme">Yükleniyor...</span></div>
+      </div>
+    </div>
+    <button class="anahtar" id="temaBtn" type="button" aria-label="Koyu temayı aç/kapat">
+      <span id="temaYazi">Koyu tema</span><span class="ray"></span>
+    </button>
   </header>
-  <p class="guncelleme" id="guncelleme">Yükleniyor...</p>
 
-  <main id="anaSayfa">
-    <table>
-      <thead>
-        <tr><th>Birim</th><th class="gizle-mobil">Alış</th><th>Satış</th><th>Değişim</th></tr>
-      </thead>
-      <tbody id="liste"></tbody>
-    </table>
-    <p class="not">Ayrıntı ve grafik için bir satıra tıklayın. Değişim, bir önceki kayda göredir.</p>
+  <section class="kartlar" id="kartlar" aria-label="Güncel fiyatlar"></section>
 
-    <h2>Çevirici</h2>
-    <div class="cevirici">
-      <input id="tutar" type="number" min="0" step="any" value="1000" inputmode="decimal" aria-label="TL tutarı"> TL =
-      <select id="hedef" aria-label="Hedef birim"></select>
-    </div>
-    <div class="sonuc sayi" id="sonuc">-</div>
-    <p class="not">Hesaplama güncel satış fiyatı ile yapılır.</p>
-  </main>
+  <div class="alt-izgara">
+    <section class="panel grafik-panel">
+      <div class="grafik-ust">
+        <div>
+          <h2 class="grafik-baslik" id="gBaslik"></h2>
+          <div class="grafik-fiyat sayi" id="gFiyat"></div>
+        </div>
+        <div class="filtreler" id="filtreler">
+          <button type="button" data-donem="24">24S</button>
+          <button type="button" data-donem="168" class="secili">7G</button>
+          <button type="button" data-donem="0">Tümü</button>
+        </div>
+      </div>
+      <div class="istatistik sayi">
+        <div><b>En yüksek</b><span id="sYuksek">-</span></div>
+        <div><b>En düşük</b><span id="sDusuk">-</span></div>
+        <div><b>Ortalama</b><span id="sOrtalama">-</span></div>
+      </div>
+      <div class="grafik-kutu" id="grafikKutu"><canvas id="grafik" aria-label="Fiyat grafiği"></canvas></div>
+      <p class="grafik-not" id="gNot"></p>
+    </section>
 
-  <section id="detaySayfa" hidden>
-    <a href="#" class="geri">&larr; Tüm kurlar</a>
-    <h2 class="detay-baslik" id="dAd"></h2>
-    <p class="detay-fiyat sayi" id="dFiyat"></p>
-    <div id="dDegisim" class="sayi"></div>
-    <div class="bilgi" id="dBilgi"></div>
-
-    <div class="filtreler" id="filtreler">
-      <button type="button" data-donem="24">Son 24 Saat</button>
-      <button type="button" data-donem="168" class="secili">Son 7 Gün</button>
-      <button type="button" data-donem="0">Tümü</button>
-    </div>
-    <div class="grafik-kutu"><canvas id="grafik" aria-label="Fiyat grafiği"></canvas></div>
-    <p class="aralik sayi" id="aralik"></p>
-  </section>
+    <section class="panel cevirici">
+      <h2>Çevirici</h2>
+      <div class="alan">
+        <label for="girdi">Tutar</label>
+        <div class="alan-ic">
+          <input id="girdi" type="number" min="0" step="any" value="1000" inputmode="decimal">
+          <span class="sabit" id="ustBirim">TL</span>
+          <select id="ustSecim" aria-label="Birim" hidden></select>
+        </div>
+      </div>
+      <button class="cevir-btn" id="yonBtn" type="button" aria-label="Çeviri yönünü değiştir" title="Yönü değiştir">⇅</button>
+      <div class="alan">
+        <label for="cikti">Karşılığı</label>
+        <div class="alan-ic">
+          <input id="cikti" type="text" readonly tabindex="-1" value="-">
+          <span class="sabit" id="altBirim" hidden>TL</span>
+          <select id="altSecim" aria-label="Birim"></select>
+        </div>
+      </div>
+      <p class="not">TL'den çevirirken satış, TL'ye çevirirken alış fiyatı kullanılır.</p>
+    </section>
+  </div>
 
   <footer>
     <p>Veriler bilgilendirme amaçlıdır, yatırım tavsiyesi değildir. Fiyatlar saatte bir güncellenir, anlık piyasa fiyatlarından farklı olabilir.</p>
-    <p>Kaynak: <a href="https://finans.truncgil.com" rel="noopener">Trunçgil Finans</a>. Ulaşılamadığında döviz kurları için <a href="https://www.tcmb.gov.tr" rel="noopener">T.C. Merkez Bankası</a> gösterge kurları kullanılır. Kâr amacı gütmeyen kişisel bir projedir.</p>
+    <p>Kaynak: <a href="https://finans.truncgil.com" rel="noopener">Trunçgil Finans</a> ve <a href="https://www.tcmb.gov.tr" rel="noopener">T.C. Merkez Bankası</a> (döviz için yedek kaynak ve geçmiş günlerin gösterge kurları). Kâr amacı gütmeyen kişisel bir projedir.</p>
   </footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 <script>
 const VARLIKLAR = [
-  { kod: "gram_altin",   ad: "Gram Altın",   alt: "24 ayar, gram",   kisa: "gr altın" },
-  { kod: "ceyrek_altin", ad: "Çeyrek Altın", alt: "adet",            kisa: "çeyrek" },
-  { kod: "gumus",        ad: "Gümüş",        alt: "gram",            kisa: "gr gümüş" },
-  { kod: "USD",          ad: "Dolar",        alt: "USD",             kisa: "USD" },
-  { kod: "EUR",          ad: "Euro",         alt: "EUR",             kisa: "EUR" },
-  { kod: "GBP",          ad: "Sterlin",      alt: "GBP",             kisa: "GBP" }
+  { kod: "gram_altin",   ad: "Gram Altın",   alt: "24 ayar", ikon: "Au", tur: "altin" },
+  { kod: "ceyrek_altin", ad: "Çeyrek Altın", alt: "adet",    ikon: "¼",  tur: "altin" },
+  { kod: "gumus",        ad: "Gümüş",        alt: "gram",    ikon: "Ag", tur: "gumus" },
+  { kod: "USD",          ad: "Dolar",        alt: "USD",     ikon: "$",  tur: "doviz" },
+  { kod: "EUR",          ad: "Euro",         alt: "EUR",     ikon: "€",  tur: "doviz" },
+  { kod: "GBP",          ad: "Sterlin",      alt: "GBP",     ikon: "£",  tur: "doviz" }
 ];
 const KAYNAKLAR = { truncgil: "Trunçgil Finans", tcmb: "TCMB" };
 
 let kayitlar = [];
 let grafik = null;
+let secili = "gram_altin";
 let seciliDonem = 168;
+let tlden = true;
 
 const $ = id => document.getElementById(id);
-const tl = (n, ondalik = 2) => n == null ? "-" :
-  n.toLocaleString("tr-TR", { minimumFractionDigits: ondalik, maximumFractionDigits: ondalik });
+const tl = (n, d = 2) => n == null || isNaN(n) ? "-" :
+  n.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const basamak = n => n != null && n < 100 ? 4 : 2;
 const tarihYaz = s => new Date(s).toLocaleString("tr-TR", {
-  day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul"
+  day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul"
 });
+const bul = kod => VARLIKLAR.find(v => v.kod === kod);
 
-// Bir varlık için fiyatı olan kayıtlar (eski -> yeni)
 function seri(kod) {
   return kayitlar
     .filter(k => k.fiyatlar && k.fiyatlar[kod] && k.fiyatlar[kod].satis != null)
@@ -167,149 +239,186 @@ function ozet(kod) {
   return { son, onceki, yuzde, seri: s };
 }
 
-function degisimHtml(yuzde) {
-  if (yuzde == null) return '<span class="not">-</span>';
+function rozet(yuzde) {
+  if (yuzde == null) return '<span class="rozet">-</span>';
   const sinif = yuzde > 0 ? "artis" : yuzde < 0 ? "dusus" : "";
-  const isaret = yuzde > 0 ? "+" : yuzde < 0 ? "-" : "";
-  return `<span class="${sinif}">${isaret}%${tl(Math.abs(yuzde))}</span>`;
+  const ok = yuzde > 0 ? "▲ " : yuzde < 0 ? "▼ " : "";
+  return `<span class="rozet ${sinif}">${ok}%${tl(Math.abs(yuzde))}</span>`;
 }
 
-function listeyiCiz() {
-  $("liste").innerHTML = VARLIKLAR.map(v => {
+function kartlariCiz() {
+  $("kartlar").innerHTML = VARLIKLAR.map(v => {
     const o = ozet(v.kod);
-    if (!o) return `<tr data-kod="${v.kod}"><td class="ad">${v.ad}<span>${v.alt}</span></td><td class="gizle-mobil">-</td><td>-</td><td>-</td></tr>`;
-    const b = basamak(o.son.satis);
-    return `<tr data-kod="${v.kod}">
-      <td class="ad">${v.ad}<span>${v.alt}</span></td>
-      <td class="sayi gizle-mobil">${tl(o.son.alis, b)}</td>
-      <td class="sayi">${tl(o.son.satis, b)}</td>
-      <td class="sayi">${degisimHtml(o.yuzde)}</td>
-    </tr>`;
+    const b = o ? basamak(o.son.satis) : 2;
+    const makas = o && o.son.alis != null ? o.son.satis - o.son.alis : null;
+    return `<button type="button" class="panel kart${v.kod === secili ? " secili" : ""}" data-kod="${v.kod}">
+      <div class="kart-ust">
+        <span class="ikon ${v.tur}">${v.ikon}</span>
+        <span class="kart-ad">${v.ad}<small>${v.alt}</small></span>
+      </div>
+      <div class="kart-fiyat sayi">${o ? tl(o.son.satis, b) : "-"}</div>
+      ${o ? rozet(o.yuzde) : '<span class="rozet">veri bekleniyor</span>'}
+      <dl class="kart-detay sayi">
+        <dt>Alış</dt><dd>${o ? tl(o.son.alis, b) : "-"}</dd>
+        <dt>Satış</dt><dd>${o ? tl(o.son.satis, b) : "-"}</dd>
+        <dt>Makas</dt><dd>${tl(makas, b)}</dd>
+      </dl>
+    </button>`;
   }).join("");
-  document.querySelectorAll("#liste tr").forEach(tr =>
-    tr.addEventListener("click", () => { location.hash = tr.dataset.kod; }));
+  document.querySelectorAll(".kart").forEach(k =>
+    k.addEventListener("click", () => varlikSec(k.dataset.kod)));
 }
 
-function cevir() {
-  const tutar = parseFloat($("tutar").value);
-  const v = VARLIKLAR.find(x => x.kod === $("hedef").value);
-  const o = v && ozet(v.kod);
-  if (!o || isNaN(tutar)) { $("sonuc").textContent = "-"; return; }
-  const sonuc = tutar / o.son.satis;
-  $("sonuc").textContent = `${tl(sonuc, v.kod === "ceyrek_altin" ? 2 : (sonuc < 10 ? 3 : 2))} ${v.kisa}`;
+function varlikSec(kod) {
+  if (kod === secili) return;
+  secili = kod;
+  document.querySelectorAll(".kart").forEach(k => k.classList.toggle("secili", k.dataset.kod === kod));
+  const kutu = $("grafikKutu");
+  kutu.classList.add("soluyor");
+  setTimeout(() => { grafigiCiz(); kutu.classList.remove("soluyor"); }, 180);
 }
 
-function detayCiz(kod) {
-  const v = VARLIKLAR.find(x => x.kod === kod);
-  const o = ozet(kod);
-  if (!v || !o) { location.hash = ""; return; }
+function grafigiCiz() {
+  const v = bul(secili);
+  const o = ozet(secili);
+  $("gBaslik").textContent = `${v.ad} (${v.alt}) · TL`;
+  if (!o) {
+    $("gFiyat").textContent = "-";
+    ["sYuksek", "sDusuk", "sOrtalama"].forEach(id => $(id).textContent = "-");
+    $("gNot").textContent = "Bu varlık için henüz veri yok.";
+    if (grafik) { grafik.destroy(); grafik = null; }
+    return;
+  }
   const b = basamak(o.son.satis);
-  $("dAd").textContent = `${v.ad} (${v.alt})`;
-  $("dFiyat").textContent = `${tl(o.son.satis, b)} TL`;
-  $("dDegisim").innerHTML = degisimHtml(o.yuzde) + ' <span class="not">bir önceki kayda göre</span>';
+  $("gFiyat").innerHTML = `${tl(o.son.satis, b)} ${rozet(o.yuzde)}`;
 
-  const makas = o.son.alis != null ? o.son.satis - o.son.alis : null;
-  const bilgi = [
-    ["Alış", tl(o.son.alis, b) + " TL"],
-    ["Satış", tl(o.son.satis, b) + " TL"],
-    ["Alış-satış farkı", makas == null ? "-" : tl(makas, b) + " TL"],
-    ["Önceki satış", o.onceki ? tl(o.onceki.satis, b) + " TL" : "-"],
-    ["Son güncelleme", tarihYaz(o.son.zaman)],
-    ["Kaynak", KAYNAKLAR[o.son.kaynak] || o.son.kaynak || "-"]
-  ];
-  $("dBilgi").innerHTML = bilgi.map(([k, d]) => `<div><b>${k}</b>${d}</div>`).join("");
-  grafigiCiz(o.seri, b);
-}
-
-function grafigiCiz(s, b) {
   const sinir = seciliDonem ? Date.now() - seciliDonem * 3600 * 1000 : 0;
-  let veri = s.filter(n => n.zaman.getTime() >= sinir);
-  if (!veri.length) veri = s.slice(-1);
-
+  let veri = o.seri.filter(n => n.zaman.getTime() >= sinir);
+  if (!veri.length) veri = o.seri.slice(-1);
   const fiyatlar = veri.map(n => n.satis);
-  const enYuksek = Math.max(...fiyatlar), enDusuk = Math.min(...fiyatlar);
-  $("aralik").textContent = `Bu dönemde en yüksek: ${tl(enYuksek, b)} TL · en düşük: ${tl(enDusuk, b)} TL · ${veri.length} kayıt`;
+  const ort = fiyatlar.reduce((a, x) => a + x, 0) / fiyatlar.length;
+  $("sYuksek").textContent = tl(Math.max(...fiyatlar), b);
+  $("sDusuk").textContent = tl(Math.min(...fiyatlar), b);
+  $("sOrtalama").textContent = tl(ort, b);
 
-  if (typeof Chart === "undefined") { $("aralik").textContent += " (grafik yüklenemedi)"; return; }
+  const notlar = [`Son güncelleme: ${tarihYaz(o.son.zaman)} (${KAYNAKLAR[o.son.kaynak] || o.son.kaynak})`];
+  if (veri.some(n => n.kaynak === "tcmb")) notlar.push("Geçmiş günler TCMB gösterge kurlarıdır, piyasa fiyatından biraz farklı olabilir.");
+  if (v.tur !== "doviz" && o.seri.length < 24) notlar.push("Altın ve gümüş grafiği her saat gelen gerçek veriyle doluyor.");
+  $("gNot").textContent = notlar.join(" · ");
+
+  if (typeof Chart === "undefined") { $("gNot").textContent += " · Grafik yüklenemedi."; return; }
   const stil = getComputedStyle(document.documentElement);
   const renk = stil.getPropertyValue("--vurgu").trim();
   const soluk = stil.getPropertyValue("--soluk").trim();
   const cizgi = stil.getPropertyValue("--cizgi").trim();
-  const etiketler = veri.map(n => n.zaman.toLocaleString("tr-TR", {
+  const panel = stil.getPropertyValue("--panel").trim();
+  const ctx = $("grafik").getContext("2d");
+  const dolgu = ctx.createLinearGradient(0, 0, 0, $("grafikKutu").clientHeight);
+  dolgu.addColorStop(0, renk + "33");
+  dolgu.addColorStop(1, renk + "00");
+  const zamanYaz = ms => new Date(ms).toLocaleString("tr-TR", {
     day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul"
-  }));
+  });
+  const noktalar = veri.map(n => ({ x: n.zaman.getTime(), y: n.satis }));
 
   if (grafik) grafik.destroy();
-  grafik = new Chart($("grafik"), {
+  grafik = new Chart(ctx, {
     type: "line",
-    data: { labels: etiketler, datasets: [{
-      data: fiyatlar, borderColor: renk, borderWidth: 2,
-      pointRadius: veri.length > 40 ? 0 : 2, pointHoverRadius: 4, tension: 0.15, fill: false
+    data: { datasets: [{
+      data: noktalar, borderColor: renk, backgroundColor: dolgu, fill: true, borderWidth: 2,
+      pointRadius: veri.length > 30 ? 0 : 3, pointBackgroundColor: renk,
+      pointHoverRadius: 5, pointHoverBorderColor: panel, pointHoverBorderWidth: 2, tension: 0.3, cubicInterpolationMode: "monotone"
     }]},
     options: {
-      responsive: true, maintainAspectRatio: false, animation: false,
+      responsive: true, maintainAspectRatio: false,
+      animation: { duration: 400 },
       interaction: { mode: "index", intersect: false },
       plugins: {
         legend: { display: false },
-        tooltip: { displayColors: false, callbacks: { label: c => tl(c.parsed.y, b) + " TL" } }
+        tooltip: { displayColors: false, callbacks: {
+          title: c => c.length ? zamanYaz(c[0].parsed.x) : "",
+          label: c => tl(c.parsed.y, b) + " TL"
+        } }
       },
       scales: {
-        x: { ticks: { color: soluk, maxTicksLimit: 6, maxRotation: 0 }, grid: { display: false } },
-        y: { ticks: { color: soluk, callback: d => tl(d, b) }, grid: { color: cizgi } }
+        x: { type: "linear", min: noktalar[0].x, max: noktalar[noktalar.length - 1].x, ticks: { color: soluk, maxTicksLimit: 6, maxRotation: 0, callback: zamanYaz }, grid: { display: false }, border: { color: cizgi } },
+        y: { position: "right", ticks: { color: soluk, callback: d => tl(d, b) }, grid: { color: cizgi }, border: { display: false } }
       }
     }
   });
 }
 
-function sayfayiGoster() {
-  const kod = decodeURIComponent(location.hash.slice(1));
-  const detay = VARLIKLAR.some(v => v.kod === kod);
-  $("anaSayfa").hidden = detay;
-  $("detaySayfa").hidden = !detay;
-  if (detay) { detayCiz(kod); window.scrollTo(0, 0); }
+function ceviriciKur() {
+  const secenekler = ["USD", "EUR", "GBP", "gram_altin", "ceyrek_altin", "gumus"]
+    .map(k => `<option value="${k}">${bul(k).ad}</option>`).join("");
+  $("ustSecim").innerHTML = secenekler;
+  $("altSecim").innerHTML = secenekler;
+}
+
+function cevir() {
+  const tutar = parseFloat($("girdi").value);
+  const kod = tlden ? $("altSecim").value : $("ustSecim").value;
+  const o = ozet(kod);
+  if (!o || isNaN(tutar)) { $("cikti").value = "-"; return; }
+  if (tlden) {
+    const sonuc = tutar / o.son.satis;
+    $("cikti").value = tl(sonuc, sonuc < 10 ? 4 : 2);
+  } else {
+    const fiyat = o.son.alis != null ? o.son.alis : o.son.satis;
+    $("cikti").value = tl(tutar * fiyat, 2);
+  }
+}
+
+function yonDegistir() {
+  const kod = tlden ? $("altSecim").value : $("ustSecim").value;
+  tlden = !tlden;
+  $("ustBirim").hidden = !tlden;
+  $("ustSecim").hidden = tlden;
+  $("altBirim").hidden = tlden;
+  $("altSecim").hidden = !tlden;
+  $("ustSecim").value = kod;
+  $("altSecim").value = kod;
+  $("girdi").value = tlden ? 1000 : 1;
+  cevir();
 }
 
 function temaAyarla(tema) {
   document.documentElement.dataset.tema = tema;
-  $("temaBtn").textContent = tema === "koyu" ? "Açık tema" : "Koyu tema";
+  $("temaYazi").textContent = tema === "koyu" ? "Koyu tema" : "Açık tema";
   try { localStorage.setItem("tema", tema); } catch (e) {}
 }
 
 $("temaBtn").addEventListener("click", () => {
   temaAyarla(document.documentElement.dataset.tema === "koyu" ? "acik" : "koyu");
-  sayfayiGoster();
+  grafigiCiz();
 });
 $("filtreler").addEventListener("click", e => {
   const btn = e.target.closest("button");
   if (!btn) return;
   seciliDonem = Number(btn.dataset.donem);
   document.querySelectorAll("#filtreler button").forEach(x => x.classList.toggle("secili", x === btn));
-  sayfayiGoster();
+  grafigiCiz();
 });
-$("tutar").addEventListener("input", cevir);
-$("hedef").addEventListener("change", cevir);
-window.addEventListener("hashchange", sayfayiGoster);
+$("girdi").addEventListener("input", cevir);
+$("ustSecim").addEventListener("change", cevir);
+$("altSecim").addEventListener("change", cevir);
+$("yonBtn").addEventListener("click", yonDegistir);
 
 let kayitliTema = null;
 try { kayitliTema = localStorage.getItem("tema"); } catch (e) {}
 temaAyarla(kayitliTema || (matchMedia("(prefers-color-scheme: dark)").matches ? "koyu" : "acik"));
-
-$("hedef").innerHTML = ["USD", "EUR", "GBP", "gram_altin", "ceyrek_altin", "gumus"]
-  .map(k => { const v = VARLIKLAR.find(x => x.kod === k); return `<option value="${k}">${v.ad}</option>`; })
-  .join("");
+ceviriciKur();
 
 fetch("veriler.json?t=" + Date.now(), { cache: "no-store" })
   .then(r => r.json())
   .then(veri => {
-    kayitlar = Array.isArray(veri) ? veri : [];
-    if (!kayitlar.length) {
-      $("guncelleme").textContent = "Henüz veri yok. İlk güncelleme birkaç dakika içinde gelir.";
-    } else {
-      $("guncelleme").textContent = "Son güncelleme: " + tarihYaz(kayitlar[kayitlar.length - 1].zaman);
-    }
-    listeyiCiz();
+    kayitlar = (Array.isArray(veri) ? veri : []).sort((a, b) => a.zaman < b.zaman ? -1 : 1);
+    $("guncelleme").textContent = kayitlar.length
+      ? "Son güncelleme: " + tarihYaz(kayitlar[kayitlar.length - 1].zaman)
+      : "Henüz veri yok, ilk güncelleme birkaç dakika içinde gelir.";
+    kartlariCiz();
+    grafigiCiz();
     cevir();
-    sayfayiGoster();
   })
   .catch(() => { $("guncelleme").textContent = "Veriler yüklenemedi. Sayfayı yenilemeyi deneyin."; });
 </script>
