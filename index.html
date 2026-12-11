@@ -127,6 +127,7 @@
   .grafik-fiyat .rozet { font-size: 13px; vertical-align: middle; margin: 0 0 0 6px; }
   .filtreler { display: inline-flex; background: var(--bg); border: 1px solid var(--cizgi); border-radius: 8px; padding: 3px; }
   .filtreler button { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: none; color: var(--soluk); padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+  .filtreler button:disabled { opacity: .4; cursor: not-allowed; }
   .filtreler button.secili { background: var(--panel); color: var(--fg); box-shadow: var(--golge); }
   .istatistik { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0; }
   .istatistik div { background: var(--bg); border: 1px solid var(--cizgi); border-radius: 8px; padding: 8px 12px; }
@@ -453,7 +454,22 @@ function grafigiCiz() {
   const b = basamak(o.son.satis);
   $("gFiyat").innerHTML = `${tl(o.son.satis, b)} ${rozet(o.yuzde)}`;
 
-  const sinir = seciliDonem ? Date.now() - seciliDonem * 3600 * 1000 : 0;
+  // Verinin kapsadığı süreden çok daha uzun dönemler pasif olur (ör. altında geçmiş veri yok,
+  // 1Y'a basınca 1 günlük çizgi çıkmasın). Veri biriktikçe butonlar kendiliğinden açılır.
+  const kapsam = Date.now() - o.seri[0].zaman.getTime();
+  const acik = d => d === 0 || kapsam >= d * 3600 * 1000 * 0.5;
+  let donem = seciliDonem;
+  if (!acik(donem)) donem = [8760, 720, 168, 24].find(acik) || 24;
+  let kapali = false;
+  document.querySelectorAll("#filtreler button").forEach(x => {
+    const d = Number(x.dataset.donem);
+    x.disabled = !acik(d);
+    if (x.disabled) kapali = true;
+    x.title = x.disabled ? "Bu dönem için henüz yeterli veri yok" : "";
+    x.classList.toggle("secili", d === donem);
+  });
+
+  const sinir = donem ? Date.now() - donem * 3600 * 1000 : 0;
   let veri = o.seri.filter(n => n.zaman.getTime() >= sinir);
   if (!veri.length) veri = o.seri.slice(-1);
   const fiyatlar = veri.map(n => n.satis);
@@ -464,7 +480,7 @@ function grafigiCiz() {
 
   const notlar = [`Son güncelleme: ${tarihYaz(o.son.zaman)} (${KAYNAKLAR[o.son.kaynak] || o.son.kaynak})`];
   if (veri.some(n => n.kaynak === "tcmb")) notlar.push("Geçmiş günler TCMB gösterge kurlarıdır, piyasa fiyatından biraz farklı olabilir.");
-  if (v.tur !== "doviz" && seciliDonem !== 24 && veri[0].zaman.getTime() > sinir + 36e5 * 12) notlar.push("Altın ve gümüş için geçmiş veri yok, grafik düzenli gelen gerçek veriyle doluyor.");
+  if (kapali) notlar.push(`Bu fiyatlar ${o.seri[0].zaman.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul" })} tarihinden beri toplanıyor, uzun dönemler veri biriktikçe açılacak.`);
   $("gNot").textContent = notlar.join(" · ");
 
   if (typeof Chart === "undefined") { $("gNot").textContent += " · Grafik yüklenemedi."; return; }
@@ -486,7 +502,7 @@ function grafigiCiz() {
     : zamanYaz(ms);
   // Grafik sadeleştirme: 24S'te her kayıt; 7G'de saatte bir, daha uzun dönemlerde günde bir
   // nokta (o saatin/günün son fiyatı). Böylece sık kayıtlar sağ uçta üst üste yığılmaz.
-  const kova = seciliDonem === 24 ? null : seciliDonem === 168 ? 13 : 10;
+  const kova = donem === 24 ? null : donem === 168 ? 13 : 10;
   const parca = n => new Intl.DateTimeFormat("sv-SE", {
     year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Istanbul"
   }).format(n.zaman).slice(0, kova);
@@ -651,9 +667,8 @@ $("temaBtn").addEventListener("click", () => {
 });
 $("filtreler").addEventListener("click", e => {
   const btn = e.target.closest("button");
-  if (!btn) return;
+  if (!btn || btn.disabled) return;
   seciliDonem = Number(btn.dataset.donem);
-  document.querySelectorAll("#filtreler button").forEach(x => x.classList.toggle("secili", x === btn));
   grafigiCiz();
 });
 $("girdi").addEventListener("input", cevir);
