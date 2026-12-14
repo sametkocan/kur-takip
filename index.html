@@ -440,6 +440,45 @@ function varlikSec(kod) {
   setTimeout(() => { grafigiCiz(); kutu.classList.remove("soluyor"); }, 180);
 }
 
+// Hafta sonu piyasa kapalıyken fiyat değişmez. Grafikte o düz kısmı göstermiyoruz:
+// cuma kapanışından sonra çizgi doğrudan pazartesi açılışına bağlanır (TradingView gibi).
+// Kapanış/açılış saati sabit yazılmadı; kaynağın fiyatı gerçekte durduğu ve tekrar
+// oynamaya başladığı kayıttan bulunur. Böylece saat farkı olmaz, kaynak cumartesi
+// de fiyat veriyorsa (değişiyorsa) o kısım silinmez.
+const TR_FARK = 3 * 3600e3;  // Türkiye saati sabit UTC+3
+function haftaSonuVar(a, b) {
+  for (let g = Math.floor((a + TR_FARK) / 864e5); g <= Math.floor((b + TR_FARK) / 864e5); g++) {
+    const gun = (g + 4) % 7;  // 1 Ocak 1970 perşembe; 6 = cumartesi, 0 = pazar
+    if (gun === 6 || gun === 0) return true;
+  }
+  return false;
+}
+function piyasaSerisi(s) {
+  // 1) Hafta sonuna denk gelen ve fiyatın hiç değişmediği uzun kayıt dizisinin sadece ilkini (kapanış) bırak
+  const kalan = [];
+  for (let i = 0; i < s.length; ) {
+    let j = i;
+    while (j + 1 < s.length && s[j + 1].kaynak === s[i].kaynak &&
+           s[j + 1].satis === s[i].satis && s[j + 1].alis === s[i].alis) j++;
+    const t0 = s[i].zaman.getTime(), t1 = s[j].zaman.getTime();
+    const donuk = t1 - t0 >= 6 * 3600e3 && haftaSonuVar(t0, t1);
+    for (let k = i; k <= j; k++) if (!donuk || k === i) kalan.push(s[k]);
+    i = j + 1;
+  }
+  // 2) Hafta sonunu aşan boşluğu, ondan önceki normal aralık kadar kısalt.
+  //    px = grafikteki yatay konum (hafta sonları çıkarılmış zaman)
+  let px = 0, adim = 0;
+  return kalan.map((n, i) => {
+    if (i) {
+      const a = kalan[i - 1].zaman.getTime(), b = n.zaman.getTime(), fark = b - a;
+      const kapali = fark > 6 * 3600e3 && haftaSonuVar(a, b);
+      px += kapali ? Math.min(adim || fark, fark) : fark;
+      if (!kapali) adim = fark;
+    }
+    return { ...n, px };
+  });
+}
+
 function grafigiCiz() {
   const v = bul(secili);
   const o = ozet(secili);
@@ -469,9 +508,11 @@ function grafigiCiz() {
     x.classList.toggle("secili", d === donem);
   });
 
-  const sinir = donem ? Date.now() - donem * 3600 * 1000 : 0;
-  let veri = o.seri.filter(n => n.zaman.getTime() >= sinir);
-  if (!veri.length) veri = o.seri.slice(-1);
+  // Dönem, piyasanın açık olduğu süreye göre sayılır (ör. pazartesi sabahı 24S cuma akşamını da gösterir)
+  const tum = piyasaSerisi(o.seri);
+  const sinir = donem ? tum[tum.length - 1].px - donem * 3600 * 1000 : -Infinity;
+  let veri = tum.filter(n => n.px >= sinir);
+  if (!veri.length) veri = tum.slice(-1);
   const fiyatlar = veri.map(n => n.satis);
   const ort = fiyatlar.reduce((a, x) => a + x, 0) / fiyatlar.length;
   $("sYuksek").textContent = tl(Math.max(...fiyatlar), b);
@@ -496,10 +537,13 @@ function grafigiCiz() {
   const zamanYaz = ms => new Date(ms).toLocaleString("tr-TR", {
     day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul"
   });
-  const uzun = veri.length > 1 && veri[veri.length - 1].zaman - veri[0].zaman > 20 * 864e5;
-  const eksenYaz = ms => uzun
-    ? new Date(ms).toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "2-digit", timeZone: "Europe/Istanbul" })
-    : zamanYaz(ms);
+  const uzun = veri.length > 1 && veri[veri.length - 1].px - veri[0].px > 20 * 864e5;
+  const eksenYaz = x => {
+    const ms = gercekZaman(x);
+    return uzun
+      ? new Date(ms).toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "2-digit", timeZone: "Europe/Istanbul" })
+      : zamanYaz(ms);
+  };
   // Grafik sadeleştirme: 24S'te her kayıt; 7G'de saatte bir, daha uzun dönemlerde günde bir
   // nokta (o saatin/günün son fiyatı). Böylece sık kayıtlar sağ uçta üst üste yığılmaz.
   const kova = donem === 24 ? null : donem === 168 ? 13 : 10;
@@ -514,8 +558,17 @@ function grafigiCiz() {
   }
   const gunlukMu = kova === 10;
   const dar = innerWidth < 600;
-  const noktalar = cizim.map(n => ({ x: n.zaman.getTime(), y: n.satis }));
+  const noktalar = cizim.map(n => ({ x: n.px, y: n.satis, t: n.zaman.getTime() }));
   const son = noktalar.length - 1;
+  // Eksendeki konumu gerçek tarihe çevirir; kısaltılmış hafta sonu aralığında en yakın noktaya yapışır
+  function gercekZaman(x) {
+    let i = 0;
+    while (i < son && noktalar[i + 1].x <= x) i++;
+    const a = noktalar[i], b = noktalar[Math.min(i + 1, son)];
+    if (a === b || b.x === a.x) return a.t;
+    if (b.t - a.t !== b.x - a.x) return x - a.x < b.x - x ? a.t : b.t;
+    return a.t + (x - a.x);
+  }
 
   if (grafik) grafik.destroy();
   grafik = new Chart(ctx, {
@@ -535,8 +588,8 @@ function grafigiCiz() {
         legend: { display: false },
         tooltip: { displayColors: false, callbacks: {
           title: c => !c.length ? "" : gunlukMu
-            ? new Date(c[0].parsed.x).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul" })
-            : zamanYaz(c[0].parsed.x),
+            ? new Date(c[0].raw.t).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul" })
+            : zamanYaz(c[0].raw.t),
           label: c => tl(c.parsed.y, b) + " TL"
         } }
       },
