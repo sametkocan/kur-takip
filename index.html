@@ -361,26 +361,40 @@ function seri(kod) {
   return eski.concat(saatlik);
 }
 
+// Kaydın ait olduğu piyasa günü (Türkiye saatiyle). Cumartesi ve pazar cumaya sayılır,
+// çünkü hafta sonu fiyat cuma kapanışında donuk kalır.
+function piyasaGunu(zaman) {
+  const g = Math.floor((zaman.getTime() + TR_FARK) / 864e5);
+  const gun = (g + 4) % 7;  // 6 = cumartesi, 0 = pazar
+  return gun === 6 ? g - 1 : gun === 0 ? g - 2 : g;
+}
+
 function ozet(kod) {
   const s = seri(kod);
   if (!s.length) return null;
   const son = s[s.length - 1];
-  // Değişim aynı kaynaktan bir önceki kayda göre (kaynaklar arası küçük fark yanlış değişim göstermesin)
-  let onceki = null;
+  // Değişim, bir önceki piyasa gününün kapanışına göre (günlük değişim).
+  // Pazartesi cuma kapanışıyla, hafta sonu da cuma, perşembe kapanışıyla karşılaştırılır.
+  // Mümkünse aynı kaynaktan kapanış alınır (kaynaklar arası küçük fark yanlış değişim göstermesin).
+  const bugun = piyasaGunu(son.zaman);
+  let onceki = null, yedek = null;
   for (let i = s.length - 2; i >= 0; i--) {
+    if (piyasaGunu(s[i].zaman) >= bugun) continue;
+    if (!yedek) yedek = s[i];
     if (s[i].kaynak === son.kaynak) { onceki = s[i]; break; }
   }
-  if (!onceki && s.length > 1) onceki = s[s.length - 2];
+  onceki = onceki || yedek;
   const yuzde = onceki ? (son.satis - onceki.satis) / onceki.satis * 100 : null;
   return { son, onceki, yuzde, seri: s };
 }
 
 function rozet(yuzde) {
   if (yuzde == null) return '<span class="rozet">-</span>';
-  if (Math.abs(yuzde) < 0.005) return '<span class="rozet">%0,00</span>';
+  const ipucu = ' title="Önceki kapanışa göre günlük değişim"';
+  if (Math.abs(yuzde) < 0.005) return `<span class="rozet"${ipucu}>%0,00</span>`;
   const sinif = yuzde > 0 ? "artis" : yuzde < 0 ? "dusus" : "";
   const ok = yuzde > 0 ? "▲ " : yuzde < 0 ? "▼ " : "";
-  return `<span class="rozet ${sinif}">${ok}%${tl(Math.abs(yuzde))}</span>`;
+  return `<span class="rozet ${sinif}"${ipucu}>${ok}%${tl(Math.abs(yuzde))}</span>`;
 }
 
 function kartlariCiz() {
