@@ -3,15 +3,18 @@ name: Worker'ı yayınla
 # worker/ klasörü değişince Cloudflare'e yükler.
 # Gerekli secret'lar: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
 
+# Ne zaman çalışsın: main'de worker/ ya da bu dosya değişince, bir de elle
 on:
   push:
     branches: [main]
     paths: ["worker/**", ".github/workflows/worker.yml"]
   workflow_dispatch:
 
+# Repoyu sadece okuması yeterli
 permissions:
   contents: read
 
+# Aynı anda iki yayın yapılmasın
 concurrency:
   group: worker-yayinla
   cancel-in-progress: false
@@ -23,20 +26,24 @@ jobs:
     defaults:
       run:
         working-directory: worker
+    # Cloudflare anahtarları GitHub'ın gizli kasasından (Secrets) gelir, kodda görünmez
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
     steps:
+      # Repodaki dosyaları indir, Node.js'i kur
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
 
+      # Wrangler: Cloudflare'in komut satırı aracı
       - name: Wrangler'ı kur
         run: npm install --no-save --no-audit --no-fund wrangler@4
 
+      # Anahtar eksikse burada açık bir hata ver
       - name: Secret'ları kontrol et
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
@@ -44,6 +51,7 @@ jobs:
             exit 1
           fi
 
+      # Veritabanı yoksa oluştur, kimliğini ayar dosyasına yaz, tabloları kur
       - name: Veritabanını hazırla
         run: |
           id=$(npx wrangler d1 list --json | jq -r '.[] | select(.name=="kur-takip") | .uuid')
@@ -55,5 +63,6 @@ jobs:
           sed -i "s/VERITABANI_ID/$id/" wrangler.toml
           npx wrangler d1 execute kur-takip --remote --file=sema.sql
 
+      # Kodu Cloudflare'e yükle
       - name: Yayınla
         run: npx wrangler deploy

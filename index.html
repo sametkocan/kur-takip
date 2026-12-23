@@ -1,10 +1,14 @@
 <!DOCTYPE html>
+<!-- Sayfa üç bölümden oluşur: <style> görünüş (CSS), <body> iskelet (HTML), <script> davranış (JavaScript) -->
 <html lang="tr">
 <head>
+<!-- Türkçe harfler doğru görünsün, sayfa telefonda ekran genişliğine uysun -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Sekmede ve arama sonuçlarında görünen başlık ve açıklama -->
 <title>Kur Takip · Döviz ve Altın</title>
 <meta name="description" content="Gram altın, çeyrek altın, gümüş, dolar, euro, sterlin ve diğer döviz kurları. birkaç dakikada bir güncellenen ücretsiz takip sitesi.">
+<!-- Link WhatsApp, X gibi yerlerde paylaşılınca çıkan önizleme kartı -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Kur Takip · Döviz ve Altın">
 <meta property="og:description" content="Altın, gümüş ve döviz kurları; grafikler ve çevirici. Birkaç dakikada bir güncellenir.">
@@ -14,8 +18,10 @@
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="tr_TR">
 <meta name="twitter:card" content="summary_large_image">
+<!-- Sekme simgesi: ayrı dosya yerine doğrudan buraya yazılmış küçük bir SVG -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316181d'/%3E%3Ctext x='16' y='23' font-size='20' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23fff'%3E%E2%82%BA%3C/text%3E%3C/svg%3E">
 <style>
+  /* Renk değişkenleri (açık tema). Aşağıda var(--ad) ile kullanılır, renk tek yerden değişir */
   :root {
     --bg: #f4f5f7;
     --panel: #ffffff;
@@ -31,6 +37,7 @@
     --golge: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
     --golge-hover: 0 4px 12px rgba(16, 24, 40, .1);
   }
+  /* Koyu tema: aynı değişkenlere başka değerler. JavaScript <html>'e data-tema="koyu" yazınca devreye girer */
   [data-tema="koyu"] {
     --bg: #0e1116;
     --panel: #161b22;
@@ -46,6 +53,7 @@
     --golge: 0 1px 2px rgba(0, 0, 0, .4);
     --golge-hover: 0 4px 14px rgba(0, 0, 0, .5);
   }
+  /* Genişliğe iç boşluk ve kenarlık da dahil olsun, kutular taşmasın */
   * { box-sizing: border-box; }
   body {
     margin: 0;
@@ -54,17 +62,22 @@
     font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     transition: background .2s, color .2s;
   }
+  /* Rakamların hepsi aynı genişlikte olsun, fiyatlar alt alta düzgün dursun */
   .sayi { font-variant-numeric: tabular-nums; }
+  /* Sayfanın en fazla genişliği; margin auto ile ortalanır */
   .sayfa { max-width: 1180px; margin: 0 auto; padding: 20px 18px 36px; }
 
+  /* Üst bölüm: solda logo ve isim, sağda tema düğmesi (flex: yan yana dizer) */
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
   .marka { display: flex; align-items: center; gap: 10px; }
   .logo { width: 32px; height: 32px; border-radius: 8px; background: var(--fg); color: var(--bg); display: grid; place-items: center; font-weight: 700; font-size: 15px; }
   header h1 { font-size: 18px; margin: 0; }
   .guncelleme { font-size: 12px; color: var(--soluk); display: flex; align-items: center; gap: 6px; }
+  /* Son güncelleme yazısının yanındaki yeşil nokta */
   .nokta { width: 7px; height: 7px; border-radius: 50%; background: var(--artis); }
 
 
+  /* Açık/koyu tema düğmesi: kayan topuz, güneş ve ay simgeleri */
   .anahtar { position: relative; width: 84px; height: 34px; border-radius: 17px; border: 1px solid var(--cizgi); background: #e9ebef; cursor: pointer; padding: 0; font-family: inherit; box-shadow: inset 0 1px 2px rgba(16,24,40,.08); transition: background .25s, border-color .25s; flex: none; }
   .anahtar:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
   .tema-yazi { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--soluk); left: 13px; transition: left .25s; }
@@ -80,16 +93,21 @@
   [data-tema="koyu"] .tema-yazi { left: 40px; }
   [data-tema="koyu"] .tema-yazi .y-acik { display: none; }
   [data-tema="koyu"] .tema-yazi .y-koyu { display: inline; }
+  /* Kart, grafik ve çevirici kutularının ortak görünüşü */
   .panel { background: var(--panel); border: 1px solid var(--cizgi); border-radius: 10px; box-shadow: var(--golge); }
 
+  /* Fiyat kartları: yan yana 6 eşit sütun (grid) */
   .kartlar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
   .kart { position: relative; padding: 14px; cursor: pointer; text-align: left; font: inherit; color: inherit; transition: box-shadow .15s, border-color .15s, transform .15s; }
   .kart:hover { box-shadow: var(--golge-hover); transform: translateY(-1px); }
+  /* Grafikte gösterilen kartın mavi çerçevesi */
   .kart.secili { border-color: var(--vurgu); box-shadow: 0 0 0 1px var(--vurgu), var(--golge-hover); }
+  /* Kartı üste sabitleyen yıldız düğmesi */
   .yildiz { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--soluk); font-size: 16px; line-height: 1; cursor: pointer; opacity: .45; }
   .yildiz:hover { opacity: 1; background: var(--bg); }
   .yildiz.acik { color: #d4a017; opacity: 1; }
   .sag-kolon { display: grid; gap: 16px; }
+  /* Diğer Dövizler listesi */
   .diger { padding: 18px; }
   .diger h2 { font-size: 15px; margin: 0 0 8px; }
   .diger-satir { position: relative; display: grid; grid-template-columns: 1fr auto auto 26px; align-items: center; gap: 8px; padding: 8px 6px; border-top: 1px solid var(--cizgi); cursor: pointer; border-radius: 6px; }
@@ -101,8 +119,10 @@
   .diger-satir small { color: var(--soluk); font-size: 12px; margin-left: 4px; }
   .diger-satir .rozet { margin: 0; }
   .diger .not { font-size: 12px; color: var(--soluk); margin: 10px 0 0; }
+  /* Hafta sonu ve eski veri uyarı kutusu */
   .uyari { font-size: 13px; padding: 8px 12px; border-radius: 8px; margin: -6px 0 14px; border: 1px solid var(--cizgi); background: var(--panel); color: var(--soluk); }
   .uyari.eski { border-color: #e0b84a; background: rgba(224, 184, 74, .12); color: var(--fg); }
+  /* Kartın içi: simge, ad, fiyat */
   .kart-ust { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding-right: 20px; }
   .ikon { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
   .ikon.altin { background: #f6e7b0; color: #7a5a00; }
@@ -111,15 +131,19 @@
   .kart-ad { font-weight: 600; font-size: 14px; line-height: 1.2; }
   .kart-ad small { display: block; font-weight: normal; font-size: 11px; color: var(--soluk); }
   .kart-fiyat { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+  /* Günlük değişim etiketi: artışta yeşil, düşüşte kırmızı */
   .rozet { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--cizgi); color: var(--soluk); margin-top: 4px; }
   .rozet.artis { background: var(--artis-zemin); color: var(--artis); }
   .rozet.dusus { background: var(--dusus-zemin); color: var(--dusus); }
+  /* Kartın altındaki alış, satış, makas satırları */
   .kart-detay { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--cizgi); font-size: 12px; }
   .kart-detay dt { color: var(--soluk); }
   .kart-detay dd { margin: 0; text-align: right; }
 
+  /* Alt bölüm: solda grafik (kalan yer), sağda 320px çevirici ve liste */
   .alt-izgara { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
   .alt-izgara > *, .kart { min-width: 0; }
+  /* Grafik kutusu: başlık, büyük fiyat ve dönem düğmeleri */
   .grafik-panel { padding: 18px; }
   .grafik-ust { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   .grafik-baslik { margin: 0; font-size: 13px; color: var(--soluk); font-weight: normal; }
@@ -129,14 +153,17 @@
   .filtreler button { font: inherit; font-size: 13px; font-weight: 600; border: 0; background: none; color: var(--soluk); padding: 5px 12px; border-radius: 6px; cursor: pointer; }
   .filtreler button:disabled { opacity: .4; cursor: not-allowed; }
   .filtreler button.secili { background: var(--panel); color: var(--fg); box-shadow: var(--golge); }
+  /* En yüksek, en düşük, ortalama kutuları */
   .istatistik { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0; }
   .istatistik div { background: var(--bg); border: 1px solid var(--cizgi); border-radius: 8px; padding: 8px 12px; }
   .istatistik b { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--soluk); }
   .istatistik span { font-size: 15px; font-weight: 600; }
+  /* Grafiğin çizildiği alan; varlık değişince kısa süre soluklaşır */
   .grafik-kutu { position: relative; height: 340px; transition: opacity .2s; }
   .grafik-kutu.soluyor { opacity: .15; }
   .grafik-not { font-size: 12px; color: var(--soluk); margin: 10px 0 0; min-height: 1em; }
 
+  /* Çevirici */
   .cevirici { padding: 18px; }
   .cevirici h2 { font-size: 15px; margin: 0 0 14px; }
   .alan { border: 1px solid var(--cizgi); border-radius: 8px; padding: 10px 12px; background: var(--bg); }
@@ -144,10 +171,13 @@
   .alan-ic { display: flex; gap: 8px; align-items: center; }
   .alan input, .alan select { font: inherit; color: var(--fg); background: transparent; border: 0; outline: none; }
   .alan input { flex: 1; min-width: 0; width: 100%; font-size: 20px; font-weight: 600; }
+  /* Asıl <select> gizli, seçilen değeri tutar. Ekranda onun yerine aşağıdaki özel liste görünür */
   .alan select { display: none !important; }
   .alan { position: relative; }
+  /* Sayı kutusundaki yukarı/aşağı oklarını gizle */
   .alan input[type=number] { -moz-appearance: textfield; appearance: textfield; }
   .alan input::-webkit-outer-spin-button, .alan input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  /* Birim seçme düğmesi ve açılan liste */
   .secici-btn { display: flex; align-items: center; gap: 8px; flex: none; font: inherit; font-weight: 600; font-size: 14px; color: var(--fg); background: var(--panel); border: 1px solid var(--cizgi); border-radius: 999px; padding: 4px 10px 4px 4px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
   .secici-btn:hover, .secici-btn[aria-expanded="true"] { border-color: var(--vurgu); box-shadow: 0 0 0 3px var(--vurgu-zemin); }
   .secici-btn .ikon, .secici-satir .ikon { width: 24px; height: 24px; font-size: 11px; }
@@ -163,13 +193,16 @@
   .secici-satir .fiyat { color: var(--soluk); font-size: 13px; }
   .kur-bilgi { font-size: 12px; color: var(--soluk); margin-top: 4px; min-height: 1em; }
   .alan .sabit { font-weight: 600; }
+  /* Çeviri yönünü değiştiren yuvarlak düğme */
   .cevir-btn { display: block; margin: -6px auto; position: relative; z-index: 1; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--cizgi); background: var(--panel); color: var(--fg); font-size: 16px; cursor: pointer; box-shadow: var(--golge); transition: transform .2s; }
   .cevir-btn:hover { transform: rotate(180deg); }
   .cevirici .not { font-size: 12px; color: var(--soluk); margin: 12px 0 0; }
 
+  /* Sayfa altı: uyarı ve kaynaklar */
   footer { margin-top: 24px; font-size: 12px; color: var(--soluk); }
   footer p { margin: 4px 0; }
   footer a { color: inherit; }
+  /* hidden yazılan öğe, başka kural ne derse desin görünmesin */
   [hidden] { display: none !important; }
 
   /* Geniş ekranlar (1440px+): daha geniş sayfa ve yüksek grafik */
@@ -186,7 +219,9 @@
   }
   /* Küçük tablet ve telefon: tek sütun */
   @media (max-width: 640px) { .sag-kolon { grid-template-columns: minmax(0, 1fr); } }
+  /* Dar ekranda grafik ve sağ kolon alt alta */
   @media (max-width: 860px) { .alt-izgara { grid-template-columns: minmax(0, 1fr); } }
+  /* Telefon: kartlar 2'li, yazılar ve boşluklar küçük */
   @media (max-width: 560px) {
     .sayfa { padding: 14px 12px 28px; }
     .alt-izgara, .sag-kolon { gap: 12px; }
@@ -214,6 +249,7 @@
 </head>
 <body>
 <div class="sayfa">
+  <!-- Üst bölüm: logo, son güncelleme saati, tema düğmesi -->
   <header>
     <div class="marka">
       <div class="logo">₺</div>
@@ -230,17 +266,21 @@
       </span>
     </button>
   </header>
+  <!-- Uyarı kutusu: boş ve gizli başlar, gerekince JavaScript doldurur -->
   <div class="uyari" id="uyari" hidden></div>
 
+  <!-- Fiyat kartları: içi boş, kartları JavaScript üretir (kartlariCiz) -->
   <section class="kartlar" id="kartlar" aria-label="Güncel fiyatlar"></section>
 
   <div class="alt-izgara">
+    <!-- Grafik paneli -->
     <section class="panel grafik-panel">
       <div class="grafik-ust">
         <div>
           <h2 class="grafik-baslik" id="gBaslik"></h2>
           <div class="grafik-fiyat sayi" id="gFiyat"></div>
         </div>
+        <!-- Dönem düğmeleri: data-donem saat cinsinden (168 = 7 gün), 0 = tümü -->
         <div class="filtreler" id="filtreler">
           <button type="button" data-donem="24">24S</button>
           <button type="button" data-donem="168" class="secili">7G</button>
@@ -254,11 +294,13 @@
         <div><b>En düşük</b><span id="sDusuk">-</span></div>
         <div><b>Ortalama</b><span id="sOrtalama">-</span></div>
       </div>
+      <!-- canvas: Chart.js'in grafiği çizdiği boş tuval -->
       <div class="grafik-kutu" id="grafikKutu"><canvas id="grafik" aria-label="Fiyat grafiği"></canvas></div>
       <p class="grafik-not" id="gNot"></p>
     </section>
 
     <div class="sag-kolon">
+    <!-- Çevirici: üstte tutar, altta sonuç -->
     <section class="panel cevirici">
       <h2>Çevirici</h2>
       <div class="alan">
@@ -284,6 +326,7 @@
       <p class="not">TL'den çevirirken satış, TL'ye çevirirken alış fiyatı kullanılır.</p>
     </section>
 
+    <!-- Kartlarda olmayan dövizler, bunu da JavaScript doldurur -->
     <section class="panel diger" aria-label="Diğer dövizler">
       <h2>Diğer Dövizler</h2>
       <div id="digerListe"></div>
@@ -292,14 +335,18 @@
     </div>
   </div>
 
+  <!-- Yasal uyarı ve veri kaynakları -->
   <footer>
     <p>Veriler bilgilendirme amaçlıdır, yatırım tavsiyesi değildir. Fiyatlar birkaç dakikada bir güncellenir, anlık piyasa fiyatlarından farklı olabilir.</p>
     <p>Kaynak: <a href="https://finans.truncgil.com" rel="noopener">Trunçgil Finans</a> ve <a href="https://www.tcmb.gov.tr" rel="noopener">T.C. Merkez Bankası</a> (döviz için yedek kaynak ve geçmiş günlerin gösterge kurları). Kâr amacı gütmeyen kişisel bir projedir.</p>
   </footer>
 </div>
 
+<!-- Grafik kütüphanesi (Chart.js), hazır olarak internetten yüklenir -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 <script>
+// Sitedeki tüm varlıklar. kod: verideki anahtar, alt: küçük yazı, tur: simge rengi,
+// ek: true olanlar kartlarda değil Diğer Dövizler listesinde başlar
 const VARLIKLAR = [
   { kod: "gram_altin",   ad: "Gram Altın",   alt: "24 ayar", ikon: "Au", tur: "altin" },
   { kod: "ceyrek_altin", ad: "Çeyrek Altın", alt: "adet",    ikon: "¼",  tur: "altin" },
@@ -315,21 +362,27 @@ const VARLIKLAR = [
   { kod: "AUD", ad: "Avustralya Doları", alt: "AUD", ikon: "A$", tur: "doviz", ek: true },
   { kod: "AED", ad: "BAE Dirhemi",       alt: "AED", ikon: "Dh", tur: "doviz", ek: true }
 ];
+// Üstteki 6 ana kart
 const ANA = VARLIKLAR.filter(v => !v.ek);
 
+// Favoriler tarayıcının hafızasında (localStorage) durur, sayfa kapanınca silinmez
 let favoriler = [];
 try { favoriler = JSON.parse(localStorage.getItem("favoriler") || "[]").filter(k => VARLIKLAR.some(v => v.kod === k)); } catch (e) {}
+// Yıldıza basılınca favoriyse çıkarır, değilse ekler; sonra kartları yeniden çizer
 function favoriDegistir(kod) {
   favoriler = favoriler.includes(kod) ? favoriler.filter(k => k !== kod) : [...favoriler, kod];
   try { localStorage.setItem("favoriler", JSON.stringify(favoriler)); } catch (e) {}
   kartlariCiz();
 }
+// Yıldız düğmesinin HTML'ini üretir
 const yildizHtml = kod => {
   const acik = favoriler.includes(kod);
   return `<button type="button" class="yildiz${acik ? " acik" : ""}" data-yildiz="${kod}" aria-pressed="${acik}" title="${acik ? "Sabitlemeyi kaldır" : "Üste sabitle"}" aria-label="${acik ? "Sabitlemeyi kaldır" : "Üste sabitle"}">${acik ? "★" : "☆"}</button>`;
 };
+// Verideki kaynak kodunun ekranda görünen adı
 const KAYNAKLAR = { truncgil: "Trunçgil Finans", tcmb: "TCMB" };
 
+// Sayfanın o anki durumu: veriler, seçili varlık, seçili dönem (saat), çeviri yönü
 let kayitlar = [];
 let gunluk = [];  // gecmis.json: TCMB günlük kapanışları (sadece döviz)
 let grafik = null;
@@ -337,6 +390,8 @@ let secili = "gram_altin";
 let seciliDonem = 168;
 let tlden = true;
 
+// Kısa yardımcılar. $: id ile öğe bulur, tl: sayıyı 1.234,56 biçiminde yazar,
+// basamak: küçük fiyatlarda 4 hane gösterir, bul: koddan varlığı bulur
 const $ = id => document.getElementById(id);
 const tl = (n, d = 2) => n == null || isNaN(n) ? "-" :
   n.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -346,6 +401,7 @@ const tarihYaz = s => new Date(s).toLocaleString("tr-TR", {
 });
 const bul = kod => VARLIKLAR.find(v => v.kod === kod);
 
+// Bir varlığın zamana göre sıralı fiyat listesi: önce günlük geçmiş, sonra sık kayıtlar
 function seri(kod) {
   const saatlik = kayitlar
     .filter(k => k.fiyatlar && k.fiyatlar[kod] && k.fiyatlar[kod].satis != null)
@@ -369,6 +425,7 @@ function piyasaGunu(zaman) {
   return gun === 6 ? g - 1 : gun === 0 ? g - 2 : g;
 }
 
+// Bir varlığın son fiyatını ve günlük yüzde değişimini hesaplar
 function ozet(kod) {
   const s = seri(kod);
   if (!s.length) return null;
@@ -388,6 +445,7 @@ function ozet(kod) {
   return { son, onceki, yuzde, seri: s };
 }
 
+// Yüzde değişimi oklu ve renkli etikete çevirir
 function rozet(yuzde) {
   if (yuzde == null) return '<span class="rozet">-</span>';
   const ipucu = ' title="Önceki kapanışa göre günlük değişim"';
@@ -397,13 +455,16 @@ function rozet(yuzde) {
   return `<span class="rozet ${sinif}"${ipucu}>${ok}%${tl(Math.abs(yuzde))}</span>`;
 }
 
+// Kartları ve Diğer Dövizler listesini baştan çizer: her varlık için HTML metni üretip sayfaya koyar
 function kartlariCiz() {
+  // Önce favoriler (eklenme sırasıyla), sonra kalan ana varlıklar
   const sirali = VARLIKLAR.filter(v => favoriler.includes(v.kod))
     .sort((a, b) => favoriler.indexOf(a.kod) - favoriler.indexOf(b.kod))
     .concat(ANA.filter(v => !favoriler.includes(v.kod)));
   $("kartlar").innerHTML = sirali.map(v => {
     const o = ozet(v.kod);
     const b = o ? basamak(o.son.satis) : 2;
+    // Makas: satış ile alış arasındaki fark
     const makas = o && o.son.alis != null ? o.son.satis - o.son.alis : null;
     return `<div role="button" tabindex="0" class="panel kart${v.kod === secili ? " secili" : ""}" data-kod="${v.kod}">
       ${yildizHtml(v.kod)}
@@ -421,6 +482,7 @@ function kartlariCiz() {
     </div>`;
   }).join("");
 
+  // Favoriye alınmamış ek dövizler
   const digerler = VARLIKLAR.filter(v => v.ek && !favoriler.includes(v.kod));
   $("digerListe").innerHTML = digerler.length ? digerler.map(v => {
     const o = ozet(v.kod);
@@ -432,6 +494,7 @@ function kartlariCiz() {
     </div>`;
   }).join("") : '<p class="not">Hepsi üstte sabitli.</p>';
 
+  // Yeni çizilen her karta tıklama ve klavye (Enter, boşluk) desteği ekle
   document.querySelectorAll(".kart, .diger-satir").forEach(k => {
     k.addEventListener("click", e => {
       const y = e.target.closest("[data-yildiz]");
@@ -445,6 +508,7 @@ function kartlariCiz() {
   });
 }
 
+// Tıklanan varlığı seçer, grafiği kısa bir solma efektiyle değiştirir
 function varlikSec(kod) {
   if (kod === secili) return;
   secili = kod;
@@ -460,6 +524,7 @@ function varlikSec(kod) {
 // oynamaya başladığı kayıttan bulunur. Böylece saat farkı olmaz, kaynak cumartesi
 // de fiyat veriyorsa (değişiyorsa) o kısım silinmez.
 const TR_FARK = 3 * 3600e3;  // Türkiye saati sabit UTC+3
+// İki zaman arasında cumartesi ya da pazar var mı?
 function haftaSonuVar(a, b) {
   for (let g = Math.floor((a + TR_FARK) / 864e5); g <= Math.floor((b + TR_FARK) / 864e5); g++) {
     const gun = (g + 4) % 7;  // 1 Ocak 1970 perşembe; 6 = cumartesi, 0 = pazar
@@ -467,6 +532,7 @@ function haftaSonuVar(a, b) {
   }
   return false;
 }
+// Fiyat listesinden hafta sonunu çıkarır, her noktaya grafikteki yatay yerini (px) verir
 function piyasaSerisi(s) {
   // 1) Hafta sonuna denk gelen ve fiyatın hiç değişmediği uzun kayıt dizisinin sadece ilkini (kapanış) bırak
   const kalan = [];
@@ -493,6 +559,7 @@ function piyasaSerisi(s) {
   });
 }
 
+// Seçili varlığın başlığını, istatistiklerini ve grafiğini çizer
 function grafigiCiz() {
   const v = bul(secili);
   const o = ozet(secili);
@@ -527,30 +594,36 @@ function grafigiCiz() {
   const sinir = donem ? tum[tum.length - 1].px - donem * 3600 * 1000 : -Infinity;
   let veri = tum.filter(n => n.px >= sinir);
   if (!veri.length) veri = tum.slice(-1);
+  // Seçili dönemin en yüksek, en düşük ve ortalama fiyatı
   const fiyatlar = veri.map(n => n.satis);
   const ort = fiyatlar.reduce((a, x) => a + x, 0) / fiyatlar.length;
   $("sYuksek").textContent = tl(Math.max(...fiyatlar), b);
   $("sDusuk").textContent = tl(Math.min(...fiyatlar), b);
   $("sOrtalama").textContent = tl(ort, b);
 
+  // Grafiğin altındaki açıklama yazısı
   const notlar = [`Son güncelleme: ${tarihYaz(o.son.zaman)} (${KAYNAKLAR[o.son.kaynak] || o.son.kaynak})`];
   if (veri.some(n => n.kaynak === "tcmb")) notlar.push("Geçmiş günler TCMB gösterge kurlarıdır, piyasa fiyatından biraz farklı olabilir.");
   if (kapali) notlar.push(`Bu fiyatlar ${o.seri[0].zaman.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul" })} tarihinden beri toplanıyor, uzun dönemler veri biriktikçe açılacak.`);
   $("gNot").textContent = notlar.join(" · ");
 
+  // Chart.js yüklenemediyse sayfanın geri kalanı yine çalışsın
   if (typeof Chart === "undefined") { $("gNot").textContent += " · Grafik yüklenemedi."; return; }
+  // Grafik renklerini CSS değişkenlerinden al, böylece temaya uyar
   const stil = getComputedStyle(document.documentElement);
   const renk = stil.getPropertyValue("--vurgu").trim();
   const soluk = stil.getPropertyValue("--soluk").trim();
   const cizgi = stil.getPropertyValue("--cizgi").trim();
   const panel = stil.getPropertyValue("--panel").trim();
   const ctx = $("grafik").getContext("2d");
+  // Çizginin altındaki, aşağı doğru saydamlaşan renk
   const dolgu = ctx.createLinearGradient(0, 0, 0, $("grafikKutu").clientHeight);
   dolgu.addColorStop(0, renk + "33");
   dolgu.addColorStop(1, renk + "00");
   const zamanYaz = ms => new Date(ms).toLocaleString("tr-TR", {
     day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul"
   });
+  // 20 günden uzun dönemde eksene saat yerine tarih yaz
   const uzun = veri.length > 1 && veri[veri.length - 1].px - veri[0].px > 20 * 864e5;
   const eksenYaz = x => {
     const ms = gercekZaman(x);
@@ -571,6 +644,7 @@ function grafigiCiz() {
     cizim = [...harita.values()];
   }
   const gunlukMu = kova === 10;
+  // Telefonda eksen yazıları küçük ve seyrek olsun
   const dar = innerWidth < 600;
   const noktalar = cizim.map(n => ({ x: n.px, y: n.satis, t: n.zaman.getTime() }));
   const son = noktalar.length - 1;
@@ -584,16 +658,19 @@ function grafigiCiz() {
     return a.t + (x - a.x);
   }
 
+  // Eski grafiği sil, yenisini kur
   if (grafik) grafik.destroy();
   grafik = new Chart(ctx, {
     type: "line",
     data: { datasets: [{
+      // Çizginin verisi ve görünüşü; sadece son noktada yuvarlak görünür
       data: noktalar, borderColor: renk, backgroundColor: dolgu, fill: true, borderWidth: 2,
       pointRadius: c => c.dataIndex === son ? 3 : 0, pointBackgroundColor: renk,
       pointHoverRadius: 5, pointHoverBorderColor: panel, pointHoverBorderWidth: 2, clip: false,
       tension: cizim.length < 12 ? 0 : 0.3, cubicInterpolationMode: cizim.length < 12 ? "default" : "monotone"
     }]},
     options: {
+      // Genel ayarlar: boyut, animasyon, üzerine gelince çıkan bilgi kutusu, eksenler
       responsive: true, maintainAspectRatio: false,
       layout: { padding: { left: dar ? 2 : 6, top: 6, right: 0 } },
       animation: { duration: 400 },
@@ -615,12 +692,14 @@ function grafigiCiz() {
   });
 }
 
+// Çevirici listesi: iki grup, her biri Türkçe alfabeye göre sıralı
 const alfabetik = liste => liste.slice().sort((a, b) => a.ad.localeCompare(b.ad, "tr"));
 const CEVIRICI_GRUPLAR = [
   ["Altın ve gümüş", alfabetik(VARLIKLAR.filter(v => v.tur !== "doviz"))],
   ["Dövizler", alfabetik(VARLIKLAR.filter(v => v.tur === "doviz"))]
 ];
 
+// Çeviricinin seçeneklerini doldurur, başlangıçta dolar seçili gelir
 function ceviriciKur() {
   const secenekler = VARLIKLAR.map(v => `<option value="${v.kod}">${v.ad}</option>`).join("");
   $("ustSecim").innerHTML = secenekler;
@@ -645,6 +724,7 @@ function seciciCiz(kutu) {
   });
 }
 
+// Birim listesini açar: seçenekleri çizer, tıklamayı ve ok tuşlarını dinler
 function listeAc(kutu) {
   const sel = $(kutu.dataset.for);
   const btn = kutu.querySelector(".secici-btn");
@@ -682,6 +762,7 @@ function listeAc(kutu) {
   });
 }
 
+// Açık listeleri kapatır; boş yere tıklayınca veya Esc'e basınca da çalışır
 function listeleriKapat() {
   document.querySelectorAll(".secici-liste").forEach(l => l.remove());
   document.querySelectorAll(".secici-btn").forEach(b => b.setAttribute("aria-expanded", "false"));
@@ -689,6 +770,7 @@ function listeleriKapat() {
 document.addEventListener("click", listeleriKapat);
 document.addEventListener("keydown", e => { if (e.key === "Escape") listeleriKapat(); });
 
+// Çeviriyi hesaplar: TL'den alırken satışa böler, TL'ye dönerken alışla çarpar
 function cevir() {
   const tutar = parseFloat($("girdi").value);
   const kod = tlden ? $("altSecim").value : $("ustSecim").value;
@@ -707,6 +789,7 @@ function cevir() {
   }
 }
 
+// Çeviri yönünü değiştirir, hangi kutuda TL yazacağını ayarlar
 function yonDegistir() {
   const kod = tlden ? $("altSecim").value : $("ustSecim").value;
   tlden = !tlden;
@@ -722,12 +805,14 @@ function yonDegistir() {
   cevir();
 }
 
+// Temayı uygular ve bir sonraki açılış için hatırlar
 function temaAyarla(tema) {
   document.documentElement.dataset.tema = tema;
   $("temaBtn").setAttribute("aria-pressed", tema === "koyu");
   try { localStorage.setItem("tema", tema); } catch (e) {}
 }
 
+// Olaylar: hangi düğmeye basılınca ya da kutuya yazılınca hangi fonksiyon çalışacak
 $("temaBtn").addEventListener("click", () => {
   temaAyarla(document.documentElement.dataset.tema === "koyu" ? "acik" : "koyu");
   grafigiCiz();
@@ -743,11 +828,13 @@ $("ustSecim").addEventListener("change", cevir);
 $("altSecim").addEventListener("change", cevir);
 $("yonBtn").addEventListener("click", yonDegistir);
 
+// Açılışta kayıtlı temayı kullan; yoksa cihazın açık/koyu ayarına bak
 let kayitliTema = null;
 try { kayitliTema = localStorage.getItem("tema"); } catch (e) {}
 temaAyarla(kayitliTema || (matchMedia("(prefers-color-scheme: dark)").matches ? "koyu" : "acik"));
 ceviriciKur();
 
+// Adresten JSON indirir. Sondaki t=zaman, tarayıcının eski kopyayı göstermesini önler
 const jsonAl = ad => fetch(ad + (ad.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" }).then(r => {
   if (!r.ok) throw new Error(ad + " " + r.status);
   return r.json();
@@ -757,6 +844,7 @@ const jsonAl = ad => fetch(ad + (ad.includes("?") ? "&" : "?") + "t=" + Date.now
 // Ulaşılamazsa site GitHub'daki veriler.json / gecmis.json ile çalışır.
 const API = "https://kur-takip.sametkocan14.workers.dev";
 
+// sabit: GitHub'daki dosyalardan gelen veri, canli: Cloudflare'den gelen veri
 let sonZaman = null;
 let sabitKayitlar = [], sabitGunluk = [], canliKayitlar = [], canliGunluk = [];
 
@@ -781,6 +869,7 @@ function birlestir() {
   };
 }
 
+// Yeni veri geldiyse kartları, grafiği, çeviriciyi ve uyarıyı yeniler
 function ekranaYaz() {
   const { yeni, gun } = birlestir();
   const yeniZaman = yeni.length ? yeni[yeni.length - 1].zaman : "";
@@ -797,6 +886,7 @@ function ekranaYaz() {
   uyariGoster();
 }
 
+// Üç kaynağı aynı anda indirir; biri hata verse bile diğerleriyle devam eder
 function veriYukle() {
   return Promise.all([
     jsonAl("veriler.json").catch(() => null),
@@ -850,6 +940,7 @@ function uyariGoster() {
   }
 }
 
+// Uyarıyı dakikada bir yeniden kontrol et
 setInterval(uyariGoster, 60 * 1000);
 // Sayfa açık kaldıkça yeni fiyatı bekler: servis 2 dakikada bir kayıt atar, bir sonraki
 // kaydın gelmesi beklenen ana göre sorar (en geç 2 dk, en erken 15 sn sonra). Yarım saatte bir her şeyi yeniler.
@@ -865,6 +956,8 @@ function sonrakiniPlanla() {
     sonFiyatiAl().finally(sonrakiniPlanla);
   }, sure);
 }
+// Sayfa açılınca: tüm veriyi yükle, sonra düzenli yenilemeyi başlat.
+// Sekme arka plandayken istek atılmaz, geri dönülünce son fiyat hemen alınır
 veriYukle().finally(() => { if (API) sonrakiniPlanla(); });
 setInterval(() => { if (!document.hidden) veriYukle(); }, 30 * 60 * 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sonFiyatiAl().finally(() => API && sonrakiniPlanla()); });

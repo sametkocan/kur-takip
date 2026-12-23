@@ -4,32 +4,40 @@ name: Kurları güncelle (yedek)
 # Bu iş yedek: hafta içi günde bir veriler.json ve gecmis.json'ı (TCMB kapanışları)
 # GitHub'da da günceller. İstenirse Actions sekmesinden elle de çalıştırılabilir.
 
+# Ne zaman çalışsın: hafta içi 13:40 UTC (Türkiye 16:40) ve elle
 on:
   schedule:
     - cron: "40 13 * * 1-5"
   workflow_dispatch:
 
+# Repoya dosya kaydedebilmesi için yazma izni
 permissions:
   contents: write
 
+# Aynı anda iki kopya çalışmasın, ikincisi sırada beklesin
 concurrency:
   group: kur-guncelle
   cancel-in-progress: false
 
+# Yapılacak iş: GitHub'ın verdiği geçici bir Linux makinede adımlar sırayla çalışır
 jobs:
   guncelle:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # Repodaki dosyaları makineye indir
       - uses: actions/checkout@v4
 
+      # Python'u kur
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
+      # Fiyatları çeken betiği çalıştır
       - name: Fiyatları çek
         run: python -u fetch_rates.py
 
+      # Dosyalar değiştiyse commit atıp gönder, değişmediyse bitir
       - name: Değiştiyse kaydet
         run: |
           if git add -N gecmis.json 2>/dev/null; git diff --quiet -- veriler.json gecmis.json; then

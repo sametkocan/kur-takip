@@ -3,14 +3,17 @@
 // - Hafta içi her gün TCMB gösterge kurlarını (günlük kapanış) bir kez kaydeder.
 // - Siteye /veri (tüm geçmiş, seyreltilmiş) ve /son (en son kayıt) olarak sunar.
 
+// Verilerin çekildiği adresler
 const TRUNCGIL_URL = "https://finans.truncgil.com/v4/today.json";
 const TCMB_URL = "https://www.tcmb.gov.tr/kurlar/today.xml";
 
+// Sitedeki kod -> Trunçgil'deki ad
 const VARLIKLAR = {
   gram_altin: "GRA", ceyrek_altin: "CEYREKALTIN", gumus: "GUMUS",
   USD: "USD", EUR: "EUR", GBP: "GBP", CHF: "CHF", JPY: "JPY",
   SAR: "SAR", RUB: "RUB", CAD: "CAD", AUD: "AUD", AED: "AED",
 };
+// TCMB'den alınan dövizler
 const DOVIZLER = ["USD", "EUR", "GBP", "CHF", "JPY", "SAR", "RUB", "CAD", "AUD", "AED"];
 
 const TR = 3 * 3600;            // Türkiye saati farkı (saniye)
@@ -24,6 +27,7 @@ const KADEMELER = [
   { yas: 35 * GUN, aralik: GUN },
 ];
 
+// Metni sayıya çevirir; boş ya da bozuksa null döner
 function sayi(d) {
   if (d === null || d === undefined) return null;
   if (typeof d === "string") {
@@ -37,6 +41,7 @@ function sayi(d) {
   return Number(s.toFixed(basamak));
 }
 
+// Unix saniyesini Türkiye saatiyle yazar (trZaman: tarih ve saat, trTarih: sadece tarih)
 function trZaman(ts) {
   return new Date((ts + TR) * 1000).toISOString().slice(0, 19) + "+03:00";
 }
@@ -45,6 +50,7 @@ function trTarih(ts) {
   return new Date((ts + TR) * 1000).toISOString().slice(0, 10);
 }
 
+// Adresi indirir; 15 saniyede cevap gelmezse vazgeçer
 async function indir(url) {
   const yanit = await fetch(url, {
     headers: { "User-Agent": "kur-takip/1.0 (+https://sametkocan.github.io/kur-takip/)" },
@@ -54,6 +60,7 @@ async function indir(url) {
   return yanit.text();
 }
 
+// Trunçgil'den tüm varlıkların alış ve satışını alır
 async function truncgilCek(env) {
   const veri = JSON.parse(await indir(env.TRUNCGIL_URL || TRUNCGIL_URL));
   const fiyatlar = {};
@@ -72,6 +79,7 @@ async function truncgilCek(env) {
   return fiyatlar;
 }
 
+// TCMB'nin XML'inden döviz kurlarını ve tarihini düzenli ifadelerle (regex) okur
 async function tcmbCek(env) {
   const xml = await indir(env.TCMB_URL || TCMB_URL);
   const tarih = xml.match(/Tarih_Date[^>]*\bTarih="(\d{2})\.(\d{2})\.(\d{4})"/) || [];
@@ -93,6 +101,7 @@ async function tcmbCek(env) {
   return { tarih: tarih[3] ? `${tarih[3]}-${tarih[2]}-${tarih[1]}` : null, fiyatlar };
 }
 
+// Fiyatları çekip veritabanına bir satır ekler. Soru işaretlerinin yerine bind ile değer konur
 async function fiyatKaydet(env, ts) {
   const fiyatlar = JSON.stringify(await truncgilCek(env));
   // Fiyat aynı kalsa da kaydedilir; böylece "son güncelleme" saati hep güncel olur
@@ -102,6 +111,7 @@ async function fiyatKaydet(env, ts) {
   return "kaydedildi";
 }
 
+// Eski kayıtları siler: her zaman aralığından yalnızca son kaydı bırakır
 async function seyrelt(env, ts) {
   const sorgular = KADEMELER.map(({ yas, aralik }) =>
     env.DB.prepare(
@@ -111,6 +121,7 @@ async function seyrelt(env, ts) {
   await env.DB.batch(sorgular);
 }
 
+// Hafta içi TCMB kapanışını günde bir kez kaydeder
 async function gunlukKaydet(env, ts) {
   const gun = new Date((ts + TR) * 1000).getUTCDay();
   if (gun === 0 || gun === 6) return "hafta sonu";
@@ -124,6 +135,7 @@ async function gunlukKaydet(env, ts) {
   return "kaydedildi";
 }
 
+// Cloudflare'in 2 dakikada bir çalıştırdığı fonksiyon
 async function zamanli(olay, env) {
   const ts = Math.floor(olay.scheduledTime / 1000);
   const dk = Math.floor(ts / 60) % 60;
@@ -140,6 +152,7 @@ async function zamanli(olay, env) {
     await env.DB.prepare("INSERT OR REPLACE INTO durum (anahtar, deger) VALUES ('son_calisma', ?)")
       .bind(trZaman(ts) + " " + sonuc).run();
   } catch (h) { console.log("durum hatası:", h.message); }
+  // Saat başı eski kayıtları seyrelt
   if (dk === 0) {
     try { await seyrelt(env, ts); } catch (h) { console.log("seyreltme hatası:", h.message); }
   }
@@ -149,28 +162,34 @@ async function zamanli(olay, env) {
   }
 }
 
+// Cevap başlıkları. Allow-Origin: * sayesinde site bu adresten veri okuyabilir (CORS)
 const BASLIK = {
   "Access-Control-Allow-Origin": "*",
   "Content-Type": "application/json; charset=utf-8",
 };
 
+// Veritabanı satırını JSON metnine çevirir
 function kayitJson(r) {
   return `{"zaman":"${r.zaman}","kaynak":"${r.kaynak}","fiyatlar":${r.fiyatlar}}`;
 }
 
+// Adrese gelen istekleri karşılar: /durum, /son ve /veri
 async function istek(req, env, ctx) {
   const url = new URL(req.url);
   if (req.method === "OPTIONS") return new Response(null, { headers: BASLIK });
+  // Son çalışmanın sonucu ve kayıt sayısı (kontrol için)
   if (url.pathname === "/durum") {
     const r = await env.DB.prepare("SELECT deger FROM durum WHERE anahtar = 'son_calisma'").first();
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM kayit").first();
     return new Response(JSON.stringify({ son_calisma: r ? r.deger : null, kayit_sayisi: n.n }),
       { headers: { ...BASLIK, "Cache-Control": "no-store" } });
   }
+  // Sadece en son fiyat
   if (url.pathname === "/son") {
     const r = await env.DB.prepare("SELECT zaman, kaynak, fiyatlar FROM kayit ORDER BY ts DESC LIMIT 1").first();
     return new Response(r ? kayitJson(r) : "null", { headers: { ...BASLIK, "Cache-Control": "public, max-age=30" } });
   }
+  // Tüm geçmiş. Cevap 60 saniye önbellekte tutulur, veritabanı yorulmaz
   if (url.pathname === "/veri") {
     const onbellek = caches.default;
     const anahtar = new Request(url.origin + "/veri", { method: "GET" });
@@ -191,6 +210,7 @@ async function istek(req, env, ctx) {
   });
 }
 
+// Cloudflare'in aradığı giriş noktaları: fetch istek gelince, scheduled zamanı gelince çalışır
 export default {
   fetch: istek,
   scheduled: (olay, env, ctx) => ctx.waitUntil(zamanli(olay, env)),

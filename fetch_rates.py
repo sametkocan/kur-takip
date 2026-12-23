@@ -3,6 +3,7 @@
 Birincil kaynak: Trunçgil Finans (https://finans.truncgil.com)
 Yedek kaynak:    TCMB gösterge kurları (https://www.tcmb.gov.tr) - sadece döviz
 """
+# Hepsi Python'la gelen kütüphaneler, ayrıca bir şey kurmak gerekmez
 import json
 import sys
 import time
@@ -22,6 +23,7 @@ SAATLIK_GUN = 35
 MAKS_KAYIT = 2000
 TR_SAATI = timezone(timedelta(hours=3))
 
+# Verilerin çekildiği adresler
 TRUNCGIL_URL = "https://finans.truncgil.com/v4/today.json"
 TCMB_URL = "https://www.tcmb.gov.tr/kurlar/today.xml"
 # Geçmiş gün arşivi: kurlar/YYYYAA/GGAAYYYY.xml (hafta sonu ve tatillerde dosya yoktur)
@@ -49,15 +51,18 @@ VARLIKLAR = {
     "AUD": "AUD",
     "AED": "AED",
 }
+# TCMB'den alınan dövizler (altın ve gümüş orada yok)
 DOVIZLER = ["USD", "EUR", "GBP", "CHF", "JPY", "SAR", "RUB", "CAD", "AUD", "AED"]
 
 
+# Adresi açıp içeriğini indirir. User-Agent: karşı tarafa kim olduğumuzu söyler
 def indir(url, timeout=20):
     istek = urllib.request.Request(url, headers={"User-Agent": "kur-takip/1.0"})
     with urllib.request.urlopen(istek, timeout=timeout) as yanit:
         return yanit.read()
 
 
+# Metni sayıya çevirir; boş ya da bozuksa None döner
 def sayi(deger):
     if deger is None:
         return None
@@ -75,6 +80,7 @@ def sayi(deger):
         return None
 
 
+# Ana kaynak: JSON indirir, her varlığın alış ve satışını alır
 def truncgil_cek():
     veri = json.loads(indir(TRUNCGIL_URL))
     fiyatlar = {}
@@ -93,6 +99,7 @@ def truncgil_cek():
     return fiyatlar
 
 
+# Yedek kaynak: Merkez Bankası'nın XML dosyasından döviz kurlarını okur
 def tcmb_cek(url=TCMB_URL, timeout=20):
     kok = ET.fromstring(indir(url, timeout))
     fiyatlar = {}
@@ -115,6 +122,7 @@ def tcmb_cek(url=TCMB_URL, timeout=20):
     return fiyatlar
 
 
+# gecmis.json'ı okur; dosya yoksa veya bozuksa boş bir başlangıç döner
 def gecmis_oku():
     try:
         veri = json.loads(GECMIS_DOSYA.read_text(encoding="utf-8"))
@@ -125,6 +133,7 @@ def gecmis_oku():
     return {"doldurma_tamam": False, "kayitlar": []}
 
 
+# Ekrana hemen yazar, GitHub Actions kayıtlarında canlı görünür
 def log(mesaj):
     print(mesaj, flush=True)
 
@@ -168,11 +177,13 @@ def gecmis_guncelle(simdi):
     if yenile:
         gecmis["doldurma_tamam"] = False
 
+    # Bu günün verisi yok mu, ya da yeni eklenen bir döviz eksik mi?
     def eksik_mi(g):
         if g not in kayitlar:
             return True
         return yenile and any(d not in kayitlar[g]["fiyatlar"] for d in DOVIZLER)
 
+    # Geçmiş daha tamamlanmadıysa eksik hafta içi günleri listeye ekle
     if not gecmis.get("doldurma_tamam"):
         for once in range(GECMIS_GUN, 0, -1):
             gun = bugun - timedelta(days=once)
@@ -193,6 +204,7 @@ def gecmis_guncelle(simdi):
     baslangic = time.monotonic()
     alinan = yok = hatali = 0
     bitti = True
+    # Günleri aynı anda birkaç istekle indir, biten geldikçe işle
     with ThreadPoolExecutor(max_workers=GECMIS_ISCI) as havuz:
         isler = [havuz.submit(gun_cek, gun, bugun) for gun in istenen]
         for i, is_ in enumerate(as_completed(isler), 1):
@@ -216,6 +228,7 @@ def gecmis_guncelle(simdi):
                 bitti = False
                 break
 
+    # Hata yüzünden alınamayan günler; varsa sonraki çalışmada yeniden denenir
     eksik = [g for g in istenen if g != bugun and g.isoformat() not in kayitlar and g.isoformat() not in tatiller]
     gecmis["doldurma_tamam"] = not eksik and bitti
     if gecmis["doldurma_tamam"]:
@@ -224,6 +237,7 @@ def gecmis_guncelle(simdi):
     log(f"TCMB geçmişi kaydedildi: toplam {len(kayitlar)} gün" + (f", {len(eksik)} gün sonra denenecek." if eksik else "."))
 
 
+# Geçmişi tarihe göre sıralayıp gecmis.json'a yazar
 def gecmis_yaz(gecmis, kayitlar, tatiller):
     gecmis["tatiller"] = sorted(tatiller)[-60:]
     gecmis["kayitlar"] = sorted(kayitlar.values(), key=lambda k: k["tarih"])[-GECMIS_MAKS:]
@@ -233,6 +247,7 @@ def gecmis_yaz(gecmis, kayitlar, tatiller):
     )
 
 
+# veriler.json'daki kayıtları okur; dosya yoksa boş liste döner
 def oku():
     try:
         veriler = json.loads(DOSYA.read_text(encoding="utf-8"))
@@ -241,6 +256,7 @@ def oku():
         return []
 
 
+# Programın akışı: fiyatı çek, değiştiyse kaydet, günlük geçmişi güncelle
 def main():
     kaynak = "truncgil"
     try:
@@ -262,6 +278,7 @@ def main():
 
     simdi = datetime.now(TR_SAATI)
     veriler = oku()
+    # Fiyat son kayıtla aynıysa dosyayı boşuna büyütme
     if veriler and veriler[-1].get("fiyatlar") == fiyatlar:
         log("Fiyatlar son kayıtla aynı, yeni kayıt eklenmedi.")
     else:
@@ -293,6 +310,7 @@ def seyrelt(veriler, simdi):
     return sonuc
 
 
+# Yeni kaydı sona ekler, eskileri seyreltir ve veriler.json'a yazar
 def kaydet(veriler, simdi, kaynak, fiyatlar):
     zaman = simdi.strftime("%Y-%m-%dT%H:%M:%S+03:00")
     veriler.append({"zaman": zaman, "kaynak": kaynak, "fiyatlar": fiyatlar})
@@ -305,5 +323,6 @@ def kaydet(veriler, simdi, kaynak, fiyatlar):
     log(f"Kaydedildi ({kaynak}, {len(fiyatlar)} varlık). Toplam {len(veriler)} kayıt.")
 
 
+# Dosya doğrudan çalıştırılınca main() başlar
 if __name__ == "__main__":
     sys.exit(main())

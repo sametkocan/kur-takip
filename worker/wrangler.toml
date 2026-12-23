@@ -1,13 +1,17 @@
 # Cloudflare Worker: 2 dakikada bir fiyatları çeker, geçmişi D1'de tutar.
 # Yayınlama GitHub Actions ile yapılır (.github/workflows/worker.yml).
+# Servisin adı, başlangıç dosyası ve Cloudflare sürüm tarihi
 name = "kur-takip"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
+# Ücretsiz workers.dev adresinden yayınla
 workers_dev = true
 
+# Zamanlayıcı: her 2 dakikada bir
 [triggers]
 crons = ["*/2 * * * *"]
 
+# Veritabanı bağlantısı; kodda env.DB diye kullanılır. Kimliği yayınlarken otomatik yazılır
 [[d1_databases]]
 binding = "DB"
 database_name = "kur-takip"
